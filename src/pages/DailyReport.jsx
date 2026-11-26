@@ -15,6 +15,14 @@ import {
 import usePermissions from '../permissions/usePermissions';
 import './DailyReport.css';
 
+const operationPoints = [
+    { key: 'pcCamera', label: 'PC / Camera' },
+    { key: 'stockCheck', label: 'Stock Check' },
+    { key: 'medicineAgency', label: 'Medicine Agency' },
+    { key: 'medicineOrder', label: 'Medicine Order' },
+    { key: 'ptBill', label: 'PT Bill' }
+];
+
 const ChevronDownIcon = ({ size = 18 }) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <polyline points="6 9 12 15 18 9"></polyline>
@@ -28,6 +36,8 @@ export default function DailyReport() {
     const isPrivileged = currentUser.role === 'superadmin' || currentUser.role === 'admin';
     const { can } = usePermissions();
     const perm = (action) => can('daily-reports:' + action);
+    const canSeeSection = (section) => perm('section-' + section);
+    const visiblePoints = operationPoints.filter(({ key }) => perm('point-' + key));
     const myId = currentUser.id || currentUser._id;
     // Apni report = 'submit', kisi aur ki report = 'edit'
     const canEditReport = (rep) => (rep.userId === myId ? perm('submit') : perm('edit'));
@@ -58,7 +68,7 @@ export default function DailyReport() {
     const [loadingReports, setLoadingReports] = useState(false);
     const [viewingReportModal, setViewingReportModal] = useState(null);
     
-    // Accordion expand/collapse state (1 to 8)
+    // Accordion expand/collapse state
     const [openSections, setOpenSections] = useState({
         1: true,  // Basic Details
         2: true,  // Attendance & Timing
@@ -67,7 +77,8 @@ export default function DailyReport() {
         5: false, // Patient Details
         6: false, // Task Management
         7: false, // Clinic Compliance
-        8: false  // Followup & Remarks
+        8: false, // Followup & Remarks
+        9: false  // Operations
     });
 
     const toggleSection = (num) => {
@@ -75,11 +86,11 @@ export default function DailyReport() {
     };
 
     const expandAll = () => {
-        setOpenSections({ 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true });
+        setOpenSections({ 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true });
     };
 
     const collapseAll = () => {
-        setOpenSections({ 1: true, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false });
+        setOpenSections({ 1: true, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false, 9: false });
     };
 
     // Form State
@@ -148,6 +159,7 @@ export default function DailyReport() {
             totalErrors: '',
             solvedErrors: ''
         },
+        operations: {},
         followupPending: {
             julyFollowups: '',
             augustFollowups: '',
@@ -242,6 +254,7 @@ export default function DailyReport() {
                     patientDetails: { ...initialFormState.patientDetails, ...(d.patientDetails || {}) },
                     taskManagement: { ...initialFormState.taskManagement, ...(d.taskManagement || {}) },
                     compliance: { ...initialFormState.compliance, ...(d.compliance || {}) },
+                    operations: d.operations || {},
                     followupPending: { ...initialFormState.followupPending, ...(d.followupPending || {}) }
                 });
             } else {
@@ -725,13 +738,13 @@ export default function DailyReport() {
                                         <th>DATE</th>
                                         <th>EMPLOYEE</th>
                                         <th>CATEGORY</th>
-                                        <th>TIMING</th>
-                                        <th>CALLING (DONE/TARGET)</th>
-                                        <th>TODAY SALES</th>
-                                        <th>TASKS (DONE/TOTAL)</th>
-                                        <th>DONE PATIENTS</th>
-                                        <th>REVIEWS</th>
-                                        <th>GROOMING / OATH</th>
+                                        {canSeeSection('attendanceTiming') && <th>TIMING</th>}
+                                        {canSeeSection('callingLeads') && <th>CALLING (DONE/TARGET)</th>}
+                                        {canSeeSection('targetSales') && <th>TODAY SALES</th>}
+                                        {canSeeSection('taskManagement') && <th>TASKS (DONE/TOTAL)</th>}
+                                        {canSeeSection('patientDetails') && <th>DONE PATIENTS</th>}
+                                        {canSeeSection('callingLeads') && <th>REVIEWS</th>}
+                                        {canSeeSection('compliance') && <th>GROOMING / OATH</th>}
                                         <th className="text-right">ACTIONS</th>
                                     </tr>
                                 </thead>
@@ -752,23 +765,37 @@ export default function DailyReport() {
                                                 </td>
                                                 <td style={{ fontWeight: 600, color: '#0f172a' }}>{rep.employeeName}</td>
                                                 <td style={{ color: '#475569', fontSize: '13px' }}>{rep.category || '-'}</td>
-                                                <td style={{ fontSize: '12px', color: '#475569', whiteSpace: 'nowrap' }}>
-                                                    {t.morningInTime ? `In: ${t.morningInTime}` : '-'} | {t.eveningOutTime ? `Out: ${t.eveningOutTime}` : '-'}
-                                                </td>
-                                                <td style={{ fontWeight: 600 }}>
-                                                    {c.totalCallingDone || c.todayCalling || 0} / {c.totalCallingTarget || '-'}
-                                                </td>
-                                                <td style={{ color: '#16a34a', fontWeight: 700 }}>
-                                                    ₹{Number(s.todaySales || 0).toLocaleString()}
-                                                </td>
-                                                <td>{k.completedTasks || 0} / {k.totalTasks || 0}</td>
-                                                <td>{p.todayDonePatients || 0}</td>
-                                                <td>{c.googleReviewsDone || 0} / {c.googleReviewsTarget || 0}</td>
-                                                <td>
-                                                    <span style={{ color: comp.grooming === 'Yes' ? '#16a34a' : '#dc2626', fontWeight: 600, fontSize: '12px' }}>
-                                                        {comp.grooming || '-'}
-                                                    </span> / {comp.oathCompleted || '-'}
-                                                </td>
+                                                {canSeeSection('attendanceTiming') && (
+                                                    <td style={{ fontSize: '12px', color: '#475569', whiteSpace: 'nowrap' }}>
+                                                        {t.morningInTime ? `In: ${t.morningInTime}` : '-'} | {t.eveningOutTime ? `Out: ${t.eveningOutTime}` : '-'}
+                                                    </td>
+                                                )}
+                                                {canSeeSection('callingLeads') && (
+                                                    <td style={{ fontWeight: 600 }}>
+                                                        {c.totalCallingDone || c.todayCalling || 0} / {c.totalCallingTarget || '-'}
+                                                    </td>
+                                                )}
+                                                {canSeeSection('targetSales') && (
+                                                    <td style={{ color: '#16a34a', fontWeight: 700 }}>
+                                                        ₹{Number(s.todaySales || 0).toLocaleString()}
+                                                    </td>
+                                                )}
+                                                {canSeeSection('taskManagement') && (
+                                                    <td>{k.completedTasks || 0} / {k.totalTasks || 0}</td>
+                                                )}
+                                                {canSeeSection('patientDetails') && (
+                                                    <td>{p.todayDonePatients || 0}</td>
+                                                )}
+                                                {canSeeSection('callingLeads') && (
+                                                    <td>{c.googleReviewsDone || 0} / {c.googleReviewsTarget || 0}</td>
+                                                )}
+                                                {canSeeSection('compliance') && (
+                                                    <td>
+                                                        <span style={{ color: comp.grooming === 'Yes' ? '#16a34a' : '#dc2626', fontWeight: 600, fontSize: '12px' }}>
+                                                            {comp.grooming || '-'}
+                                                        </span> / {comp.oathCompleted || '-'}
+                                                    </td>
+                                                )}
                                                 <td className="text-right">
                                                     <div className="payments-table-actions">
                                                         {perm('view') && <button
@@ -829,42 +856,54 @@ export default function DailyReport() {
                                         </div>
 
                                         <div className="report-mcard-stats">
-                                            <div className="report-mstat-col">
-                                                <span className="report-mstat-label">Sales</span>
-                                                <span className="report-mstat-val" style={{ color: '#16a34a' }}>
-                                                    ₹{Number(s.todaySales || 0).toLocaleString()}
-                                                </span>
-                                            </div>
-                                            <div className="report-mstat-col">
-                                                <span className="report-mstat-label">Calling</span>
-                                                <span className="report-mstat-val">
-                                                    {c.totalCallingDone || c.todayCalling || 0} / {c.totalCallingTarget || '-'}
-                                                </span>
-                                            </div>
-                                            <div className="report-mstat-col">
-                                                <span className="report-mstat-label">Tasks</span>
-                                                <span className="report-mstat-val">
-                                                    {k.completedTasks || 0} / {k.totalTasks || 0}
-                                                </span>
-                                            </div>
-                                            <div className="report-mstat-col">
-                                                <span className="report-mstat-label">Patients</span>
-                                                <span className="report-mstat-val">
-                                                    {p.todayDonePatients || 0} done
-                                                </span>
-                                            </div>
-                                            <div className="report-mstat-col">
-                                                <span className="report-mstat-label">Timing</span>
-                                                <span className="report-mstat-val" style={{ fontSize: '11.5px', color: '#475569' }}>
-                                                    {t.morningInTime ? `In: ${t.morningInTime}` : '-'} | {t.eveningOutTime ? `Out: ${t.eveningOutTime}` : '-'}
-                                                </span>
-                                            </div>
-                                            <div className="report-mstat-col">
-                                                <span className="report-mstat-label">Grooming / Oath</span>
-                                                <span className="report-mstat-val" style={{ fontSize: '11.5px', color: comp.grooming === 'Yes' ? '#16a34a' : '#dc2626' }}>
-                                                    {comp.grooming || '-'} / {comp.oathCompleted || '-'}
-                                                </span>
-                                            </div>
+                                            {canSeeSection('targetSales') && (
+                                                <div className="report-mstat-col">
+                                                    <span className="report-mstat-label">Sales</span>
+                                                    <span className="report-mstat-val" style={{ color: '#16a34a' }}>
+                                                        ₹{Number(s.todaySales || 0).toLocaleString()}
+                                                    </span>
+                                                </div>
+                                            )}
+                                            {canSeeSection('callingLeads') && (
+                                                <div className="report-mstat-col">
+                                                    <span className="report-mstat-label">Calling</span>
+                                                    <span className="report-mstat-val">
+                                                        {c.totalCallingDone || c.todayCalling || 0} / {c.totalCallingTarget || '-'}
+                                                    </span>
+                                                </div>
+                                            )}
+                                            {canSeeSection('taskManagement') && (
+                                                <div className="report-mstat-col">
+                                                    <span className="report-mstat-label">Tasks</span>
+                                                    <span className="report-mstat-val">
+                                                        {k.completedTasks || 0} / {k.totalTasks || 0}
+                                                    </span>
+                                                </div>
+                                            )}
+                                            {canSeeSection('patientDetails') && (
+                                                <div className="report-mstat-col">
+                                                    <span className="report-mstat-label">Patients</span>
+                                                    <span className="report-mstat-val">
+                                                        {p.todayDonePatients || 0} done
+                                                    </span>
+                                                </div>
+                                            )}
+                                            {canSeeSection('attendanceTiming') && (
+                                                <div className="report-mstat-col">
+                                                    <span className="report-mstat-label">Timing</span>
+                                                    <span className="report-mstat-val" style={{ fontSize: '11.5px', color: '#475569' }}>
+                                                        {t.morningInTime ? `In: ${t.morningInTime}` : '-'} | {t.eveningOutTime ? `Out: ${t.eveningOutTime}` : '-'}
+                                                    </span>
+                                                </div>
+                                            )}
+                                            {canSeeSection('compliance') && (
+                                                <div className="report-mstat-col">
+                                                    <span className="report-mstat-label">Grooming / Oath</span>
+                                                    <span className="report-mstat-val" style={{ fontSize: '11.5px', color: comp.grooming === 'Yes' ? '#16a34a' : '#dc2626' }}>
+                                                        {comp.grooming || '-'} / {comp.oathCompleted || '-'}
+                                                    </span>
+                                                </div>
+                                            )}
                                         </div>
 
                                         <div className="report-mcard-actions">
@@ -987,261 +1026,290 @@ export default function DailyReport() {
 
                         <div className="report-modal-body" style={{ background: '#f8fafc', padding: '16px' }}>
                             {/* 1. Attendance & Timing */}
-                            <div className="view-report-section">
-                                <div className="view-section-header">
-                                    <span>1. Attendance & Timing</span>
+                            {canSeeSection('attendanceTiming') && (
+                                <div className="view-report-section">
+                                    <div className="view-section-header">
+                                        <span>1. Attendance & Timing</span>
+                                    </div>
+                                    <div className="view-compact-grid">
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Morning In</span>
+                                            <span className="view-cell-val primary">{viewingReportModal.attendanceTiming?.morningInTime || '—'}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Afternoon Out</span>
+                                            <span className="view-cell-val">{viewingReportModal.attendanceTiming?.afternoonOutTime || '—'}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Afternoon In</span>
+                                            <span className="view-cell-val">{viewingReportModal.attendanceTiming?.afternoonInTime || '—'}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Evening / Night Out</span>
+                                            <span className="view-cell-val">{viewingReportModal.attendanceTiming?.eveningOutTime || '—'}</span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="view-compact-grid">
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Morning In</span>
-                                        <span className="view-cell-val primary">{viewingReportModal.attendanceTiming?.morningInTime || '—'}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Afternoon Out</span>
-                                        <span className="view-cell-val">{viewingReportModal.attendanceTiming?.afternoonOutTime || '—'}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Afternoon In</span>
-                                        <span className="view-cell-val">{viewingReportModal.attendanceTiming?.afternoonInTime || '—'}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Evening / Night Out</span>
-                                        <span className="view-cell-val">{viewingReportModal.attendanceTiming?.eveningOutTime || '—'}</span>
-                                    </div>
-                                </div>
-                            </div>
+                            )}
 
                             {/* 2. Target & Sales */}
-                            <div className="view-report-section">
-                                <div className="view-section-header" style={{ color: '#16a34a' }}>
-                                    <span>2. Target & Sales</span>
+                            {canSeeSection('targetSales') && (
+                                <div className="view-report-section">
+                                    <div className="view-section-header" style={{ color: '#16a34a' }}>
+                                        <span>2. Target & Sales</span>
+                                    </div>
+                                    <div className="view-compact-grid">
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Today Sales</span>
+                                            <span className="view-cell-val positive">₹{Number(viewingReportModal.targetSales?.todaySales || 0).toLocaleString()}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Today Target</span>
+                                            <span className="view-cell-val">₹{Number(viewingReportModal.targetSales?.todayTarget || 0).toLocaleString()}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Monthly Target</span>
+                                            <span className="view-cell-val">₹{Number(viewingReportModal.targetSales?.monthlyTarget || 0).toLocaleString()}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Monthly Sales</span>
+                                            <span className="view-cell-val positive">₹{Number(viewingReportModal.targetSales?.monthlySales || 0).toLocaleString()}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Weekly Target</span>
+                                            <span className="view-cell-val">₹{Number(viewingReportModal.targetSales?.weeklyTarget || 0).toLocaleString()}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Cross Selling</span>
+                                            <span className="view-cell-val">₹{Number(viewingReportModal.targetSales?.crossSelling || 0).toLocaleString()}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Cosmetic Sales</span>
+                                            <span className="view-cell-val">₹{Number(viewingReportModal.targetSales?.cosmeticSales || 0).toLocaleString()}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Today Expenses</span>
+                                            <span className="view-cell-val alert">₹{Number(viewingReportModal.targetSales?.todayExpenses || 0).toLocaleString()}</span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="view-compact-grid">
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Today Sales</span>
-                                        <span className="view-cell-val positive">₹{Number(viewingReportModal.targetSales?.todaySales || 0).toLocaleString()}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Today Target</span>
-                                        <span className="view-cell-val">₹{Number(viewingReportModal.targetSales?.todayTarget || 0).toLocaleString()}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Monthly Target</span>
-                                        <span className="view-cell-val">₹{Number(viewingReportModal.targetSales?.monthlyTarget || 0).toLocaleString()}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Monthly Sales</span>
-                                        <span className="view-cell-val positive">₹{Number(viewingReportModal.targetSales?.monthlySales || 0).toLocaleString()}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Weekly Target</span>
-                                        <span className="view-cell-val">₹{Number(viewingReportModal.targetSales?.weeklyTarget || 0).toLocaleString()}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Cross Selling</span>
-                                        <span className="view-cell-val">₹{Number(viewingReportModal.targetSales?.crossSelling || 0).toLocaleString()}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Cosmetic Sales</span>
-                                        <span className="view-cell-val">₹{Number(viewingReportModal.targetSales?.cosmeticSales || 0).toLocaleString()}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Today Expenses</span>
-                                        <span className="view-cell-val alert">₹{Number(viewingReportModal.targetSales?.todayExpenses || 0).toLocaleString()}</span>
-                                    </div>
-                                </div>
-                            </div>
+                            )}
 
                             {/* 3. Calling & Leads */}
-                            <div className="view-report-section">
-                                <div className="view-section-header" style={{ color: '#9333ea' }}>
-                                    <span>3. Calling & Leads</span>
+                            {canSeeSection('callingLeads') && (
+                                <div className="view-report-section">
+                                    <div className="view-section-header" style={{ color: '#9333ea' }}>
+                                        <span>3. Calling & Leads</span>
+                                    </div>
+                                    <div className="view-compact-grid">
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Calling (Done / Target)</span>
+                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.totalCallingDone || 0} / {viewingReportModal.callingLeads?.totalCallingTarget || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Today Calling</span>
+                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.todayCalling || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Follow-up Calls</span>
+                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.followupCalls || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Leads (Today / Total)</span>
+                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.todayLeads || 0} / {viewingReportModal.callingLeads?.totalLeads || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Converted Leads (Today / Total)</span>
+                                            <span className="view-cell-val positive">{viewingReportModal.callingLeads?.convertedLeadsToday || 0} / {viewingReportModal.callingLeads?.convertedLeadsTotal || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Phone Leads</span>
+                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.phoneLeads || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Meta Leads</span>
+                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.metaLeads || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Reviews (Done / Target)</span>
+                                            <span className="view-cell-val primary">{viewingReportModal.callingLeads?.googleReviewsDone || 0} / {viewingReportModal.callingLeads?.googleReviewsTarget || 0}</span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="view-compact-grid">
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Calling (Done / Target)</span>
-                                        <span className="view-cell-val">{viewingReportModal.callingLeads?.totalCallingDone || 0} / {viewingReportModal.callingLeads?.totalCallingTarget || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Today Calling</span>
-                                        <span className="view-cell-val">{viewingReportModal.callingLeads?.todayCalling || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Follow-up Calls</span>
-                                        <span className="view-cell-val">{viewingReportModal.callingLeads?.followupCalls || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Leads (Today / Total)</span>
-                                        <span className="view-cell-val">{viewingReportModal.callingLeads?.todayLeads || 0} / {viewingReportModal.callingLeads?.totalLeads || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Converted Leads (Today / Total)</span>
-                                        <span className="view-cell-val positive">{viewingReportModal.callingLeads?.convertedLeadsToday || 0} / {viewingReportModal.callingLeads?.convertedLeadsTotal || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Phone Leads</span>
-                                        <span className="view-cell-val">{viewingReportModal.callingLeads?.phoneLeads || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Meta Leads</span>
-                                        <span className="view-cell-val">{viewingReportModal.callingLeads?.metaLeads || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Reviews (Done / Target)</span>
-                                        <span className="view-cell-val primary">{viewingReportModal.callingLeads?.googleReviewsDone || 0} / {viewingReportModal.callingLeads?.googleReviewsTarget || 0}</span>
-                                    </div>
-                                </div>
-                            </div>
+                            )}
 
                             {/* 5. Patient Details */}
-                            <div className="view-report-section">
-                                <div className="view-section-header" style={{ color: '#ea580c' }}>
-                                    <span>5. Patient Details</span>
+                            {canSeeSection('patientDetails') && (
+                                <div className="view-report-section">
+                                    <div className="view-section-header" style={{ color: '#ea580c' }}>
+                                        <span>5. Patient Details</span>
+                                    </div>
+                                    <div className="view-compact-grid">
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Today Patients</span>
+                                            <span className="view-cell-val">{viewingReportModal.patientDetails?.todayTotalPatients || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Monthly Patients</span>
+                                            <span className="view-cell-val">{viewingReportModal.patientDetails?.monthlyPatients || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Done Patients (Today / Total)</span>
+                                            <span className="view-cell-val">{viewingReportModal.patientDetails?.todayDonePatients || 0} / {viewingReportModal.patientDetails?.totalDonePatients || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Clinic Visits</span>
+                                            <span className="view-cell-val">{viewingReportModal.patientDetails?.patientVisits || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">LHR Patients</span>
+                                            <span className="view-cell-val">{viewingReportModal.patientDetails?.lhrPatients || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Cosmetic Patients</span>
+                                            <span className="view-cell-val">{viewingReportModal.patientDetails?.cosmeticPatients || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Follow-up Patients</span>
+                                            <span className="view-cell-val">{viewingReportModal.patientDetails?.followupPatients || 0}</span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="view-compact-grid">
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Today Patients</span>
-                                        <span className="view-cell-val">{viewingReportModal.patientDetails?.todayTotalPatients || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Monthly Patients</span>
-                                        <span className="view-cell-val">{viewingReportModal.patientDetails?.monthlyPatients || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Done Patients (Today / Total)</span>
-                                        <span className="view-cell-val">{viewingReportModal.patientDetails?.todayDonePatients || 0} / {viewingReportModal.patientDetails?.totalDonePatients || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Clinic Visits</span>
-                                        <span className="view-cell-val">{viewingReportModal.patientDetails?.patientVisits || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">LHR Patients</span>
-                                        <span className="view-cell-val">{viewingReportModal.patientDetails?.lhrPatients || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Cosmetic Patients</span>
-                                        <span className="view-cell-val">{viewingReportModal.patientDetails?.cosmeticPatients || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Follow-up Patients</span>
-                                        <span className="view-cell-val">{viewingReportModal.patientDetails?.followupPatients || 0}</span>
-                                    </div>
-                                </div>
-                            </div>
+                            )}
 
                             {/* 6. Task Management (Target vs Done) */}
-                            <div className="view-report-section">
-                                <div className="view-section-header" style={{ color: '#0284c7' }}>
-                                    <span>6. Task Management (Target vs Done)</span>
+                            {canSeeSection('taskManagement') && (
+                                <div className="view-report-section">
+                                    <div className="view-section-header" style={{ color: '#0284c7' }}>
+                                        <span>6. Task Management (Target vs Done)</span>
+                                    </div>
+                                    <div className="view-compact-grid">
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Tasks (Completed / Total)</span>
+                                            <span className="view-cell-val primary">{viewingReportModal.taskManagement?.completedTasks || 0} / {viewingReportModal.taskManagement?.totalTasks || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Task Sheet Photo Submitted</span>
+                                            <span className="view-cell-val" style={{ color: viewingReportModal.taskManagement?.taskSheetSubmitted === 'Yes' ? '#16a34a' : '#64748b' }}>
+                                                {viewingReportModal.taskManagement?.taskSheetSubmitted || 'No'}
+                                            </span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Software Messages (Done / Target)</span>
+                                            <span className="view-cell-val">{viewingReportModal.taskManagement?.softwareMessagesDone || 0} / {viewingReportModal.taskManagement?.softwareMessagesTotal || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Bill Payment (Done / Total)</span>
+                                            <span className="view-cell-val">{viewingReportModal.taskManagement?.billPaymentDone || 0} / {viewingReportModal.taskManagement?.billPaymentTotal || 0}</span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="view-compact-grid">
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Tasks (Completed / Total)</span>
-                                        <span className="view-cell-val primary">{viewingReportModal.taskManagement?.completedTasks || 0} / {viewingReportModal.taskManagement?.totalTasks || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Task Sheet Photo Submitted</span>
-                                        <span className="view-cell-val" style={{ color: viewingReportModal.taskManagement?.taskSheetSubmitted === 'Yes' ? '#16a34a' : '#64748b' }}>
-                                            {viewingReportModal.taskManagement?.taskSheetSubmitted || 'No'}
-                                        </span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Software Messages (Done / Target)</span>
-                                        <span className="view-cell-val">{viewingReportModal.taskManagement?.softwareMessagesDone || 0} / {viewingReportModal.taskManagement?.softwareMessagesTotal || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Bill Payment (Done / Total)</span>
-                                        <span className="view-cell-val">{viewingReportModal.taskManagement?.billPaymentDone || 0} / {viewingReportModal.taskManagement?.billPaymentTotal || 0}</span>
-                                    </div>
-                                </div>
-                            </div>
+                            )}
 
                             {/* 7. Clinic & Staff Compliance */}
-                            <div className="view-report-section">
-                                <div className="view-section-header" style={{ color: '#059669' }}>
-                                    <span>7. Clinic & Staff Compliance</span>
+                            {canSeeSection('compliance') && (
+                                <div className="view-report-section">
+                                    <div className="view-section-header" style={{ color: '#059669' }}>
+                                        <span>7. Clinic & Staff Compliance</span>
+                                    </div>
+                                    <div className="view-compact-grid">
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Staff Grooming</span>
+                                            <span className="view-cell-val" style={{ color: viewingReportModal.compliance?.grooming === 'Yes' ? '#16a34a' : '#dc2626' }}>
+                                                {viewingReportModal.compliance?.grooming || 'No'}
+                                            </span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Morning Oath / Prarthana</span>
+                                            <span className="view-cell-val" style={{ color: viewingReportModal.compliance?.oathCompleted === 'Yes' ? '#16a34a' : '#dc2626' }}>
+                                                {viewingReportModal.compliance?.oathCompleted || 'No'}
+                                            </span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">MR Count</span>
+                                            <span className="view-cell-val">{viewingReportModal.compliance?.mrCount || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Error Reported</span>
+                                            <span className="view-cell-val" style={{ color: viewingReportModal.compliance?.errorReported === 'Yes' ? '#dc2626' : '#16a34a' }}>
+                                                {viewingReportModal.compliance?.errorReported || 'No'}
+                                            </span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Errors (Solved / Total)</span>
+                                            <span className="view-cell-val">{viewingReportModal.compliance?.solvedErrors || 0} / {viewingReportModal.compliance?.totalErrors || 0}</span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="view-compact-grid">
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Staff Grooming</span>
-                                        <span className="view-cell-val" style={{ color: viewingReportModal.compliance?.grooming === 'Yes' ? '#16a34a' : '#dc2626' }}>
-                                            {viewingReportModal.compliance?.grooming || 'No'}
-                                        </span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Morning Oath / Prarthana</span>
-                                        <span className="view-cell-val" style={{ color: viewingReportModal.compliance?.oathCompleted === 'Yes' ? '#16a34a' : '#dc2626' }}>
-                                            {viewingReportModal.compliance?.oathCompleted || 'No'}
-                                        </span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">MR Count</span>
-                                        <span className="view-cell-val">{viewingReportModal.compliance?.mrCount || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Error Reported</span>
-                                        <span className="view-cell-val" style={{ color: viewingReportModal.compliance?.errorReported === 'Yes' ? '#dc2626' : '#16a34a' }}>
-                                            {viewingReportModal.compliance?.errorReported || 'No'}
-                                        </span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Errors (Solved / Total)</span>
-                                        <span className="view-cell-val">{viewingReportModal.compliance?.solvedErrors || 0} / {viewingReportModal.compliance?.totalErrors || 0}</span>
-                                    </div>
-                                </div>
-                            </div>
+                            )}
 
                             {/* 8. Follow-up & Pending Work (Action Plan) */}
-                            <div className="view-report-section">
-                                <div className="view-section-header" style={{ color: '#475569' }}>
-                                    <span>8. Follow-up & Pending Work (Action Plan)</span>
+                            {canSeeSection('followupPending') && (
+                                <div className="view-report-section">
+                                    <div className="view-section-header" style={{ color: '#475569' }}>
+                                        <span>8. Follow-up & Pending Work (Action Plan)</span>
+                                    </div>
+                                    <div className="view-compact-grid" style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">July Follow-ups</span>
+                                            <span className="view-cell-val">{viewingReportModal.followupPending?.julyFollowups || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">August Follow-ups</span>
+                                            <span className="view-cell-val">{viewingReportModal.followupPending?.augustFollowups || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">September Follow-ups</span>
+                                            <span className="view-cell-val">{viewingReportModal.followupPending?.septemberFollowups || 0}</span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Other Pending Follow-ups</span>
+                                            <span className="view-cell-val">{viewingReportModal.followupPending?.otherPendingFollowups || 0}</span>
+                                        </div>
+                                    </div>
+                                    <div className="view-compact-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Today's Action Done</span>
+                                            <span className="view-cell-val" style={{ fontSize: '12px', fontWeight: 500, whiteSpace: 'pre-wrap' }}>
+                                                {viewingReportModal.followupPending?.todayActionPlan || '—'}
+                                            </span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Tomorrow's Action Plan</span>
+                                            <span className="view-cell-val" style={{ fontSize: '12px', fontWeight: 500, whiteSpace: 'pre-wrap' }}>
+                                                {viewingReportModal.followupPending?.tomorrowActionPlan || '—'}
+                                            </span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">Reason for Pending Work</span>
+                                            <span className="view-cell-val" style={{ fontSize: '12px', fontWeight: 500, whiteSpace: 'pre-wrap' }}>
+                                                {viewingReportModal.followupPending?.reasonPending || '—'}
+                                            </span>
+                                        </div>
+                                        <div className="view-cell">
+                                            <span className="view-cell-label">General Remarks & Notes</span>
+                                            <span className="view-cell-val" style={{ fontSize: '12px', fontWeight: 500, whiteSpace: 'pre-wrap' }}>
+                                                {viewingReportModal.followupPending?.remarks || '—'}
+                                            </span>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="view-compact-grid" style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">July Follow-ups</span>
-                                        <span className="view-cell-val">{viewingReportModal.followupPending?.julyFollowups || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">August Follow-ups</span>
-                                        <span className="view-cell-val">{viewingReportModal.followupPending?.augustFollowups || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">September Follow-ups</span>
-                                        <span className="view-cell-val">{viewingReportModal.followupPending?.septemberFollowups || 0}</span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Other Pending Follow-ups</span>
-                                        <span className="view-cell-val">{viewingReportModal.followupPending?.otherPendingFollowups || 0}</span>
+                            )}
+                            {visiblePoints.length > 0 && (
+                                <div className="view-report-section">
+                                    <div className="view-section-header">Operations</div>
+                                    <div className="view-compact-grid">
+                                        {visiblePoints.map(({ key, label }) => (
+                                            <div className="view-cell" key={key}>
+                                                <span className="view-cell-label">{label}</span>
+                                                <span className="view-cell-val" style={{ overflowWrap: 'anywhere' }}>
+                                                    {viewingReportModal.operations?.[key] || '—'}
+                                                </span>
+                                            </div>
+                                        ))}
                                     </div>
                                 </div>
-                                <div className="view-compact-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Today's Action Done</span>
-                                        <span className="view-cell-val" style={{ fontSize: '12px', fontWeight: 500, whiteSpace: 'pre-wrap' }}>
-                                            {viewingReportModal.followupPending?.todayActionPlan || '—'}
-                                        </span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Tomorrow's Action Plan</span>
-                                        <span className="view-cell-val" style={{ fontSize: '12px', fontWeight: 500, whiteSpace: 'pre-wrap' }}>
-                                            {viewingReportModal.followupPending?.tomorrowActionPlan || '—'}
-                                        </span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">Reason for Pending Work</span>
-                                        <span className="view-cell-val" style={{ fontSize: '12px', fontWeight: 500, whiteSpace: 'pre-wrap' }}>
-                                            {viewingReportModal.followupPending?.reasonPending || '—'}
-                                        </span>
-                                    </div>
-                                    <div className="view-cell">
-                                        <span className="view-cell-label">General Remarks & Notes</span>
-                                        <span className="view-cell-val" style={{ fontSize: '12px', fontWeight: 500, whiteSpace: 'pre-wrap' }}>
-                                            {viewingReportModal.followupPending?.remarks || '—'}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
+                            )}
                         </div>
 
                         <div className="report-modal-footer">
@@ -1421,750 +1489,791 @@ export default function DailyReport() {
                         </div>
 
                         {/* 2. ATTENDANCE & TIMING */}
-                        <div className={`report-accordion-card ${openSections[2] ? 'open' : ''}`}>
-                            <div className="report-accordion-header" onClick={() => toggleSection(2)}>
-                                <div className="report-accordion-title">
-                                    <span className="report-step-badge">2</span>
-                                    <span>Attendance & Timing</span>
-                                </div>
-                                <div className={`report-accordion-chevron ${openSections[2] ? 'open' : ''}`}>
-                                    <ChevronDownIcon size={18} />
-                                </div>
-                            </div>
-                            {openSections[2] && (
-                                <div className="report-accordion-body">
-                                    <div className="report-form-grid">
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Morning In Time</label>
-                                            <input 
-                                                type="text" 
-                                                placeholder="e.g. 09:00 AM"
-                                                value={formData.attendanceTiming.morningInTime}
-                                                onChange={(e) => handleNestedChange('attendanceTiming', 'morningInTime', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Afternoon Out Time</label>
-                                            <input 
-                                                type="text" 
-                                                placeholder="e.g. 01:30 PM (or 0)"
-                                                value={formData.attendanceTiming.afternoonOutTime}
-                                                onChange={(e) => handleNestedChange('attendanceTiming', 'afternoonOutTime', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Afternoon In Time</label>
-                                            <input 
-                                                type="text" 
-                                                placeholder="e.g. 02:30 PM (or 0)"
-                                                value={formData.attendanceTiming.afternoonInTime}
-                                                onChange={(e) => handleNestedChange('attendanceTiming', 'afternoonInTime', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Evening / Night Out Time</label>
-                                            <input 
-                                                type="text" 
-                                                placeholder="e.g. 08:55 PM"
-                                                value={formData.attendanceTiming.eveningOutTime}
-                                                onChange={(e) => handleNestedChange('attendanceTiming', 'eveningOutTime', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
+                        {canSeeSection('attendanceTiming') && (
+                            <div className={`report-accordion-card ${openSections[2] ? 'open' : ''}`}>
+                                <div className="report-accordion-header" onClick={() => toggleSection(2)}>
+                                    <div className="report-accordion-title">
+                                        <span className="report-step-badge">2</span>
+                                        <span>Attendance & Timing</span>
+                                    </div>
+                                    <div className={`report-accordion-chevron ${openSections[2] ? 'open' : ''}`}>
+                                        <ChevronDownIcon size={18} />
                                     </div>
                                 </div>
-                            )}
-                        </div>
+                                {openSections[2] && (
+                                    <div className="report-accordion-body">
+                                        <div className="report-form-grid">
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Morning In Time</label>
+                                                <input 
+                                                    type="text" 
+                                                    placeholder="e.g. 09:00 AM"
+                                                    value={formData.attendanceTiming.morningInTime}
+                                                    onChange={(e) => handleNestedChange('attendanceTiming', 'morningInTime', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Afternoon Out Time</label>
+                                                <input 
+                                                    type="text" 
+                                                    placeholder="e.g. 01:30 PM (or 0)"
+                                                    value={formData.attendanceTiming.afternoonOutTime}
+                                                    onChange={(e) => handleNestedChange('attendanceTiming', 'afternoonOutTime', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Afternoon In Time</label>
+                                                <input 
+                                                    type="text" 
+                                                    placeholder="e.g. 02:30 PM (or 0)"
+                                                    value={formData.attendanceTiming.afternoonInTime}
+                                                    onChange={(e) => handleNestedChange('attendanceTiming', 'afternoonInTime', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Evening / Night Out Time</label>
+                                                <input 
+                                                    type="text" 
+                                                    placeholder="e.g. 08:55 PM"
+                                                    value={formData.attendanceTiming.eveningOutTime}
+                                                    onChange={(e) => handleNestedChange('attendanceTiming', 'eveningOutTime', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         {/* 3. TARGET & SALES */}
-                        <div className={`report-accordion-card ${openSections[3] ? 'open' : ''}`}>
-                            <div className="report-accordion-header" onClick={() => toggleSection(3)}>
-                                <div className="report-accordion-title">
-                                    <span className="report-step-badge">3</span>
-                                    <span>Target & Sales (Kitne mese Kitne)</span>
+                        {canSeeSection('targetSales') && (
+                            <div className={`report-accordion-card ${openSections[3] ? 'open' : ''}`}>
+                                <div className="report-accordion-header" onClick={() => toggleSection(3)}>
+                                    <div className="report-accordion-title">
+                                        <span className="report-step-badge">3</span>
+                                        <span>Target & Sales (Kitne mese Kitne)</span>
+                                    </div>
+                                    <div className={`report-accordion-chevron ${openSections[3] ? 'open' : ''}`}>
+                                        <ChevronDownIcon size={18} />
+                                    </div>
                                 </div>
-                                <div className={`report-accordion-chevron ${openSections[3] ? 'open' : ''}`}>
-                                    <ChevronDownIcon size={18} />
-                                </div>
-                            </div>
-                            {openSections[3] && (
-                                <div className="report-accordion-body">
-                                    <div className="report-form-grid">
-                                        {/* Monthly Target vs Sales */}
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Monthly Target vs Sales</span>
-                                                <span className="report-field-sublabel">Target / Done</span>
-                                            </label>
-                                            <div className="report-dual-input">
+                                {openSections[3] && (
+                                    <div className="report-accordion-body">
+                                        <div className="report-form-grid">
+                                            {/* Monthly Target vs Sales */}
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Monthly Target vs Sales</span>
+                                                    <span className="report-field-sublabel">Target / Done</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Target"
+                                                        value={formData.targetSales.monthlyTarget}
+                                                        onChange={(e) => handleNestedChange('targetSales', 'monthlyTarget', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Sales"
+                                                        value={formData.targetSales.monthlySales}
+                                                        onChange={(e) => handleNestedChange('targetSales', 'monthlySales', e.target.value)}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            {/* Weekly Target vs Sales */}
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Weekly Target vs Sales</span>
+                                                    <span className="report-field-sublabel">Target / Done</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Target"
+                                                        value={formData.targetSales.weeklyTarget}
+                                                        onChange={(e) => handleNestedChange('targetSales', 'weeklyTarget', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Sales"
+                                                        value={formData.targetSales.weeklySales}
+                                                        onChange={(e) => handleNestedChange('targetSales', 'weeklySales', e.target.value)}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            {/* Today Target vs Sales */}
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Today's Target vs Sales</span>
+                                                    <span className="report-field-sublabel">Target / Sales</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Target"
+                                                        value={formData.targetSales.todayTarget}
+                                                        onChange={(e) => handleNestedChange('targetSales', 'todayTarget', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Sales"
+                                                        value={formData.targetSales.todaySales}
+                                                        onChange={(e) => handleNestedChange('targetSales', 'todaySales', e.target.value)}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Cross-Selling (₹)</label>
                                                 <input 
                                                     type="number" 
-                                                    placeholder="Target"
-                                                    value={formData.targetSales.monthlyTarget}
-                                                    onChange={(e) => handleNestedChange('targetSales', 'monthlyTarget', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Sales"
-                                                    value={formData.targetSales.monthlySales}
-                                                    onChange={(e) => handleNestedChange('targetSales', 'monthlySales', e.target.value)}
+                                                    placeholder="e.g. 6000"
+                                                    value={formData.targetSales.crossSelling}
+                                                    onChange={(e) => handleNestedChange('targetSales', 'crossSelling', e.target.value)}
+                                                    className="report-input"
                                                 />
                                             </div>
-                                        </div>
 
-                                        {/* Weekly Target vs Sales */}
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Weekly Target vs Sales</span>
-                                                <span className="report-field-sublabel">Target / Done</span>
-                                            </label>
-                                            <div className="report-dual-input">
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Cosmetic Sales (₹)</label>
                                                 <input 
                                                     type="number" 
-                                                    placeholder="Target"
-                                                    value={formData.targetSales.weeklyTarget}
-                                                    onChange={(e) => handleNestedChange('targetSales', 'weeklyTarget', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Sales"
-                                                    value={formData.targetSales.weeklySales}
-                                                    onChange={(e) => handleNestedChange('targetSales', 'weeklySales', e.target.value)}
+                                                    placeholder="e.g. 100000"
+                                                    value={formData.targetSales.cosmeticSales}
+                                                    onChange={(e) => handleNestedChange('targetSales', 'cosmeticSales', e.target.value)}
+                                                    className="report-input"
                                                 />
                                             </div>
-                                        </div>
 
-                                        {/* Today Target vs Sales */}
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Today's Target vs Sales</span>
-                                                <span className="report-field-sublabel">Target / Sales</span>
-                                            </label>
-                                            <div className="report-dual-input">
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Target"
-                                                    value={formData.targetSales.todayTarget}
-                                                    onChange={(e) => handleNestedChange('targetSales', 'todayTarget', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Sales"
-                                                    value={formData.targetSales.todaySales}
-                                                    onChange={(e) => handleNestedChange('targetSales', 'todaySales', e.target.value)}
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Cross-Selling (₹)</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 6000"
-                                                value={formData.targetSales.crossSelling}
-                                                onChange={(e) => handleNestedChange('targetSales', 'crossSelling', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Cosmetic Sales (₹)</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 100000"
-                                                value={formData.targetSales.cosmeticSales}
-                                                onChange={(e) => handleNestedChange('targetSales', 'cosmeticSales', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Clinic Expenses</span>
-                                                <span className="report-field-sublabel">Total / Today</span>
-                                            </label>
-                                            <div className="report-dual-input">
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Total"
-                                                    value={formData.targetSales.totalExpenses}
-                                                    onChange={(e) => handleNestedChange('targetSales', 'totalExpenses', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Today"
-                                                    value={formData.targetSales.todayExpenses}
-                                                    onChange={(e) => handleNestedChange('targetSales', 'todayExpenses', e.target.value)}
-                                                />
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Clinic Expenses</span>
+                                                    <span className="report-field-sublabel">Total / Today</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Total"
+                                                        value={formData.targetSales.totalExpenses}
+                                                        onChange={(e) => handleNestedChange('targetSales', 'totalExpenses', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Today"
+                                                        value={formData.targetSales.todayExpenses}
+                                                        onChange={(e) => handleNestedChange('targetSales', 'todayExpenses', e.target.value)}
+                                                    />
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                            )}
-                        </div>
+                                )}
+                            </div>
+                        )}
 
                         {/* 4. CALLING & LEADS */}
-                        <div className={`report-accordion-card ${openSections[4] ? 'open' : ''}`}>
-                            <div className="report-accordion-header" onClick={() => toggleSection(4)}>
-                                <div className="report-accordion-title">
-                                    <span className="report-step-badge">4</span>
-                                    <span>Calling & Leads</span>
+                        {canSeeSection('callingLeads') && (
+                            <div className={`report-accordion-card ${openSections[4] ? 'open' : ''}`}>
+                                <div className="report-accordion-header" onClick={() => toggleSection(4)}>
+                                    <div className="report-accordion-title">
+                                        <span className="report-step-badge">4</span>
+                                        <span>Calling & Leads</span>
+                                    </div>
+                                    <div className={`report-accordion-chevron ${openSections[4] ? 'open' : ''}`}>
+                                        <ChevronDownIcon size={18} />
+                                    </div>
                                 </div>
-                                <div className={`report-accordion-chevron ${openSections[4] ? 'open' : ''}`}>
-                                    <ChevronDownIcon size={18} />
-                                </div>
-                            </div>
-                            {openSections[4] && (
-                                <div className="report-accordion-body">
-                                    <div className="report-form-grid">
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Total Calling</span>
-                                                <span className="report-field-sublabel">Target / Done</span>
-                                            </label>
-                                            <div className="report-dual-input">
+                                {openSections[4] && (
+                                    <div className="report-accordion-body">
+                                        <div className="report-form-grid">
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Total Calling</span>
+                                                    <span className="report-field-sublabel">Target / Done</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Target (e.g. 150)"
+                                                        value={formData.callingLeads.totalCallingTarget}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'totalCallingTarget', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Done (e.g. 141)"
+                                                        value={formData.callingLeads.totalCallingDone}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'totalCallingDone', e.target.value)}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Follow-up Calls</label>
                                                 <input 
                                                     type="number" 
-                                                    placeholder="Target (e.g. 150)"
-                                                    value={formData.callingLeads.totalCallingTarget}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'totalCallingTarget', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Done (e.g. 141)"
-                                                    value={formData.callingLeads.totalCallingDone}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'totalCallingDone', e.target.value)}
+                                                    placeholder="e.g. 95"
+                                                    value={formData.callingLeads.followupCalls}
+                                                    onChange={(e) => handleNestedChange('callingLeads', 'followupCalls', e.target.value)}
+                                                    className="report-input"
                                                 />
                                             </div>
-                                        </div>
 
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Follow-up Calls</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 95"
-                                                value={formData.callingLeads.followupCalls}
-                                                onChange={(e) => handleNestedChange('callingLeads', 'followupCalls', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Total Leads vs Today's Leads</span>
+                                                    <span className="report-field-sublabel">Total / Today</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Total"
+                                                        value={formData.callingLeads.totalLeads}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'totalLeads', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Today"
+                                                        value={formData.callingLeads.todayLeads}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'todayLeads', e.target.value)}
+                                                    />
+                                                </div>
+                                            </div>
 
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Total Leads vs Today's Leads</span>
-                                                <span className="report-field-sublabel">Total / Today</span>
-                                            </label>
-                                            <div className="report-dual-input">
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Converted Leads</span>
+                                                    <span className="report-field-sublabel">Total / Today</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Total Converted"
+                                                        value={formData.callingLeads.convertedLeadsTotal}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'convertedLeadsTotal', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Today Converted"
+                                                        value={formData.callingLeads.convertedLeadsToday}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'convertedLeadsToday', e.target.value)}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Phone Leads / Meta Leads</span>
+                                                    <span className="report-field-sublabel">Phone / Meta</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Phone Leads"
+                                                        value={formData.callingLeads.phoneLeads}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'phoneLeads', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Meta Leads"
+                                                        value={formData.callingLeads.metaLeads}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'metaLeads', e.target.value)}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Medium Calls</label>
                                                 <input 
                                                     type="number" 
-                                                    placeholder="Total"
-                                                    value={formData.callingLeads.totalLeads}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'totalLeads', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Today"
-                                                    value={formData.callingLeads.todayLeads}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'todayLeads', e.target.value)}
+                                                    placeholder="e.g. 10"
+                                                    value={formData.callingLeads.mediumCalls}
+                                                    onChange={(e) => handleNestedChange('callingLeads', 'mediumCalls', e.target.value)}
+                                                    className="report-input"
                                                 />
                                             </div>
-                                        </div>
 
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Converted Leads</span>
-                                                <span className="report-field-sublabel">Total / Today</span>
-                                            </label>
-                                            <div className="report-dual-input">
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Total Converted"
-                                                    value={formData.callingLeads.convertedLeadsTotal}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'convertedLeadsTotal', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Today Converted"
-                                                    value={formData.callingLeads.convertedLeadsToday}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'convertedLeadsToday', e.target.value)}
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Phone Leads / Meta Leads</span>
-                                                <span className="report-field-sublabel">Phone / Meta</span>
-                                            </label>
-                                            <div className="report-dual-input">
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Phone Leads"
-                                                    value={formData.callingLeads.phoneLeads}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'phoneLeads', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Meta Leads"
-                                                    value={formData.callingLeads.metaLeads}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'metaLeads', e.target.value)}
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Medium Calls</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 10"
-                                                value={formData.callingLeads.mediumCalls}
-                                                onChange={(e) => handleNestedChange('callingLeads', 'mediumCalls', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Google Reviews</span>
-                                                <span className="report-field-sublabel">Target / Achieved</span>
-                                            </label>
-                                            <div className="report-dual-input">
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Target (e.g. 4)"
-                                                    value={formData.callingLeads.googleReviewsTarget}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'googleReviewsTarget', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Done (e.g. 4)"
-                                                    value={formData.callingLeads.googleReviewsDone}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'googleReviewsDone', e.target.value)}
-                                                />
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Google Reviews</span>
+                                                    <span className="report-field-sublabel">Target / Achieved</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Target (e.g. 4)"
+                                                        value={formData.callingLeads.googleReviewsTarget}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'googleReviewsTarget', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Done (e.g. 4)"
+                                                        value={formData.callingLeads.googleReviewsDone}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'googleReviewsDone', e.target.value)}
+                                                    />
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                            )}
-                        </div>
+                                )}
+                            </div>
+                        )}
 
                         {/* 5. PATIENT DETAILS */}
-                        <div className={`report-accordion-card ${openSections[5] ? 'open' : ''}`}>
-                            <div className="report-accordion-header" onClick={() => toggleSection(5)}>
-                                <div className="report-accordion-title">
-                                    <span className="report-step-badge">5</span>
-                                    <span>Patient Details</span>
-                                </div>
-                                <div className={`report-accordion-chevron ${openSections[5] ? 'open' : ''}`}>
-                                    <ChevronDownIcon size={18} />
-                                </div>
-                            </div>
-                            {openSections[5] && (
-                                <div className="report-accordion-body">
-                                    <div className="report-form-grid">
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Today's Patients vs Monthly</span>
-                                                <span className="report-field-sublabel">Today / Monthly</span>
-                                            </label>
-                                            <div className="report-dual-input">
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Today (e.g. 50)"
-                                                    value={formData.patientDetails.todayTotalPatients}
-                                                    onChange={(e) => handleNestedChange('patientDetails', 'todayTotalPatients', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Monthly (e.g. 298)"
-                                                    value={formData.patientDetails.monthlyPatients}
-                                                    onChange={(e) => handleNestedChange('patientDetails', 'monthlyPatients', e.target.value)}
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Done Patients</span>
-                                                <span className="report-field-sublabel">Total / Today</span>
-                                            </label>
-                                            <div className="report-dual-input">
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Total (e.g. 66)"
-                                                    value={formData.patientDetails.totalDonePatients}
-                                                    onChange={(e) => handleNestedChange('patientDetails', 'totalDonePatients', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Today (e.g. 12)"
-                                                    value={formData.patientDetails.todayDonePatients}
-                                                    onChange={(e) => handleNestedChange('patientDetails', 'todayDonePatients', e.target.value)}
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Patient Visits in Clinic</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 3"
-                                                value={formData.patientDetails.patientVisits}
-                                                onChange={(e) => handleNestedChange('patientDetails', 'patientVisits', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">LHR Patients</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 2"
-                                                value={formData.patientDetails.lhrPatients}
-                                                onChange={(e) => handleNestedChange('patientDetails', 'lhrPatients', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Cosmetic Patients</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 5"
-                                                value={formData.patientDetails.cosmeticPatients}
-                                                onChange={(e) => handleNestedChange('patientDetails', 'cosmeticPatients', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Follow-up Patients</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 4"
-                                                value={formData.patientDetails.followupPatients}
-                                                onChange={(e) => handleNestedChange('patientDetails', 'followupPatients', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
+                        {canSeeSection('patientDetails') && (
+                            <div className={`report-accordion-card ${openSections[5] ? 'open' : ''}`}>
+                                <div className="report-accordion-header" onClick={() => toggleSection(5)}>
+                                    <div className="report-accordion-title">
+                                        <span className="report-step-badge">5</span>
+                                        <span>Patient Details</span>
+                                    </div>
+                                    <div className={`report-accordion-chevron ${openSections[5] ? 'open' : ''}`}>
+                                        <ChevronDownIcon size={18} />
                                     </div>
                                 </div>
-                            )}
-                        </div>
+                                {openSections[5] && (
+                                    <div className="report-accordion-body">
+                                        <div className="report-form-grid">
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Today's Patients vs Monthly</span>
+                                                    <span className="report-field-sublabel">Today / Monthly</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Today (e.g. 50)"
+                                                        value={formData.patientDetails.todayTotalPatients}
+                                                        onChange={(e) => handleNestedChange('patientDetails', 'todayTotalPatients', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Monthly (e.g. 298)"
+                                                        value={formData.patientDetails.monthlyPatients}
+                                                        onChange={(e) => handleNestedChange('patientDetails', 'monthlyPatients', e.target.value)}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Done Patients</span>
+                                                    <span className="report-field-sublabel">Total / Today</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Total (e.g. 66)"
+                                                        value={formData.patientDetails.totalDonePatients}
+                                                        onChange={(e) => handleNestedChange('patientDetails', 'totalDonePatients', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Today (e.g. 12)"
+                                                        value={formData.patientDetails.todayDonePatients}
+                                                        onChange={(e) => handleNestedChange('patientDetails', 'todayDonePatients', e.target.value)}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Patient Visits in Clinic</label>
+                                                <input 
+                                                    type="number" 
+                                                    placeholder="e.g. 3"
+                                                    value={formData.patientDetails.patientVisits}
+                                                    onChange={(e) => handleNestedChange('patientDetails', 'patientVisits', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">LHR Patients</label>
+                                                <input 
+                                                    type="number" 
+                                                    placeholder="e.g. 2"
+                                                    value={formData.patientDetails.lhrPatients}
+                                                    onChange={(e) => handleNestedChange('patientDetails', 'lhrPatients', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Cosmetic Patients</label>
+                                                <input 
+                                                    type="number" 
+                                                    placeholder="e.g. 5"
+                                                    value={formData.patientDetails.cosmeticPatients}
+                                                    onChange={(e) => handleNestedChange('patientDetails', 'cosmeticPatients', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Follow-up Patients</label>
+                                                <input 
+                                                    type="number" 
+                                                    placeholder="e.g. 4"
+                                                    value={formData.patientDetails.followupPatients}
+                                                    onChange={(e) => handleNestedChange('patientDetails', 'followupPatients', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         {/* 6. TASK MANAGEMENT */}
-                        <div className={`report-accordion-card ${openSections[6] ? 'open' : ''}`}>
-                            <div className="report-accordion-header" onClick={() => toggleSection(6)}>
-                                <div className="report-accordion-title">
-                                    <span className="report-step-badge">6</span>
-                                    <span>Task Management (Target vs Done)</span>
+                        {canSeeSection('taskManagement') && (
+                            <div className={`report-accordion-card ${openSections[6] ? 'open' : ''}`}>
+                                <div className="report-accordion-header" onClick={() => toggleSection(6)}>
+                                    <div className="report-accordion-title">
+                                        <span className="report-step-badge">6</span>
+                                        <span>Task Management (Target vs Done)</span>
+                                    </div>
+                                    <div className={`report-accordion-chevron ${openSections[6] ? 'open' : ''}`}>
+                                        <ChevronDownIcon size={18} />
+                                    </div>
                                 </div>
-                                <div className={`report-accordion-chevron ${openSections[6] ? 'open' : ''}`}>
-                                    <ChevronDownIcon size={18} />
-                                </div>
-                            </div>
-                            {openSections[6] && (
-                                <div className="report-accordion-body">
-                                    <div className="report-form-grid">
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Tasks Overview</span>
-                                                <span className="report-field-sublabel">Completed / Total</span>
-                                            </label>
-                                            <div className="report-dual-input">
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Completed"
-                                                    value={formData.taskManagement.completedTasks}
-                                                    onChange={(e) => handleNestedChange('taskManagement', 'completedTasks', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Total"
-                                                    value={formData.taskManagement.totalTasks}
-                                                    onChange={(e) => handleNestedChange('taskManagement', 'totalTasks', e.target.value)}
-                                                />
+                                {openSections[6] && (
+                                    <div className="report-accordion-body">
+                                        <div className="report-form-grid">
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Tasks Overview</span>
+                                                    <span className="report-field-sublabel">Completed / Total</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Completed"
+                                                        value={formData.taskManagement.completedTasks}
+                                                        onChange={(e) => handleNestedChange('taskManagement', 'completedTasks', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Total"
+                                                        value={formData.taskManagement.totalTasks}
+                                                        onChange={(e) => handleNestedChange('taskManagement', 'totalTasks', e.target.value)}
+                                                    />
+                                                </div>
                                             </div>
-                                        </div>
 
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Task Sheet Photo Submitted?</label>
-                                            <div className="report-toggle-group">
-                                                {['Yes', 'No'].map(opt => (
-                                                    <button 
-                                                        key={opt}
-                                                        type="button" 
-                                                        className={`report-toggle-btn ${formData.taskManagement.taskSheetSubmitted === opt ? 'active' : ''}`}
-                                                        onClick={() => handleNestedChange('taskManagement', 'taskSheetSubmitted', opt)}
-                                                    >
-                                                        {opt}
-                                                    </button>
-                                                ))}
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Task Sheet Photo Submitted?</label>
+                                                <div className="report-toggle-group">
+                                                    {['Yes', 'No'].map(opt => (
+                                                        <button 
+                                                            key={opt}
+                                                            type="button" 
+                                                            className={`report-toggle-btn ${formData.taskManagement.taskSheetSubmitted === opt ? 'active' : ''}`}
+                                                            onClick={() => handleNestedChange('taskManagement', 'taskSheetSubmitted', opt)}
+                                                        >
+                                                            {opt}
+                                                        </button>
+                                                    ))}
+                                                </div>
                                             </div>
-                                        </div>
 
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Software Messages</span>
-                                                <span className="report-field-sublabel">Done / Target</span>
-                                            </label>
-                                            <div className="report-dual-input">
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Done"
-                                                    value={formData.taskManagement.softwareMessagesDone}
-                                                    onChange={(e) => handleNestedChange('taskManagement', 'softwareMessagesDone', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Target"
-                                                    value={formData.taskManagement.softwareMessagesTotal}
-                                                    onChange={(e) => handleNestedChange('taskManagement', 'softwareMessagesTotal', e.target.value)}
-                                                />
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Software Messages</span>
+                                                    <span className="report-field-sublabel">Done / Target</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Done"
+                                                        value={formData.taskManagement.softwareMessagesDone}
+                                                        onChange={(e) => handleNestedChange('taskManagement', 'softwareMessagesDone', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Target"
+                                                        value={formData.taskManagement.softwareMessagesTotal}
+                                                        onChange={(e) => handleNestedChange('taskManagement', 'softwareMessagesTotal', e.target.value)}
+                                                    />
+                                                </div>
                                             </div>
-                                        </div>
 
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Bill Payment Tasks</span>
-                                                <span className="report-field-sublabel">Done / Total</span>
-                                            </label>
-                                            <div className="report-dual-input">
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Done"
-                                                    value={formData.taskManagement.billPaymentDone}
-                                                    onChange={(e) => handleNestedChange('taskManagement', 'billPaymentDone', e.target.value)}
-                                                />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Total"
-                                                    value={formData.taskManagement.billPaymentTotal}
-                                                    onChange={(e) => handleNestedChange('taskManagement', 'billPaymentTotal', e.target.value)}
-                                                />
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Bill Payment Tasks</span>
+                                                    <span className="report-field-sublabel">Done / Total</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Done"
+                                                        value={formData.taskManagement.billPaymentDone}
+                                                        onChange={(e) => handleNestedChange('taskManagement', 'billPaymentDone', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Total"
+                                                        value={formData.taskManagement.billPaymentTotal}
+                                                        onChange={(e) => handleNestedChange('taskManagement', 'billPaymentTotal', e.target.value)}
+                                                    />
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                            )}
-                        </div>
+                                )}
+                            </div>
+                        )}
 
                         {/* 7. CLINIC & STAFF COMPLIANCE */}
-                        <div className={`report-accordion-card ${openSections[7] ? 'open' : ''}`}>
-                            <div className="report-accordion-header" onClick={() => toggleSection(7)}>
-                                <div className="report-accordion-title">
-                                    <span className="report-step-badge">7</span>
-                                    <span>Clinic & Staff Compliance</span>
+                        {canSeeSection('compliance') && (
+                            <div className={`report-accordion-card ${openSections[7] ? 'open' : ''}`}>
+                                <div className="report-accordion-header" onClick={() => toggleSection(7)}>
+                                    <div className="report-accordion-title">
+                                        <span className="report-step-badge">7</span>
+                                        <span>Clinic & Staff Compliance</span>
+                                    </div>
+                                    <div className={`report-accordion-chevron ${openSections[7] ? 'open' : ''}`}>
+                                        <ChevronDownIcon size={18} />
+                                    </div>
                                 </div>
-                                <div className={`report-accordion-chevron ${openSections[7] ? 'open' : ''}`}>
-                                    <ChevronDownIcon size={18} />
-                                </div>
-                            </div>
-                            {openSections[7] && (
-                                <div className="report-accordion-body">
-                                    <div className="report-form-grid">
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Grooming Done?</label>
-                                            <div className="report-toggle-group">
-                                                {['Yes', 'No'].map(opt => (
-                                                    <button 
-                                                        key={opt}
-                                                        type="button" 
-                                                        className={`report-toggle-btn ${formData.compliance.grooming === opt ? 'active' : ''}`}
-                                                        onClick={() => handleNestedChange('compliance', 'grooming', opt)}
-                                                    >
-                                                        {opt}
-                                                    </button>
-                                                ))}
+                                {openSections[7] && (
+                                    <div className="report-accordion-body">
+                                        <div className="report-form-grid">
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Grooming Done?</label>
+                                                <div className="report-toggle-group">
+                                                    {['Yes', 'No'].map(opt => (
+                                                        <button 
+                                                            key={opt}
+                                                            type="button" 
+                                                            className={`report-toggle-btn ${formData.compliance.grooming === opt ? 'active' : ''}`}
+                                                            onClick={() => handleNestedChange('compliance', 'grooming', opt)}
+                                                        >
+                                                            {opt}
+                                                        </button>
+                                                    ))}
+                                                </div>
                                             </div>
-                                        </div>
 
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Oath / Prarthana Completed?</label>
-                                            <div className="report-toggle-group">
-                                                {['Yes', 'No', 'NA'].map(opt => (
-                                                    <button 
-                                                        key={opt}
-                                                        type="button" 
-                                                        className={`report-toggle-btn ${formData.compliance.oathCompleted === opt ? 'active' : ''}`}
-                                                        onClick={() => handleNestedChange('compliance', 'oathCompleted', opt)}
-                                                    >
-                                                        {opt}
-                                                    </button>
-                                                ))}
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Oath / Prarthana Completed?</label>
+                                                <div className="report-toggle-group">
+                                                    {['Yes', 'No', 'NA'].map(opt => (
+                                                        <button 
+                                                            key={opt}
+                                                            type="button" 
+                                                            className={`report-toggle-btn ${formData.compliance.oathCompleted === opt ? 'active' : ''}`}
+                                                            onClick={() => handleNestedChange('compliance', 'oathCompleted', opt)}
+                                                        >
+                                                            {opt}
+                                                        </button>
+                                                    ))}
+                                                </div>
                                             </div>
-                                        </div>
 
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">MR Count</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 0"
-                                                value={formData.compliance.mrCount}
-                                                onChange={(e) => handleNestedChange('compliance', 'mrCount', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Error Reported?</label>
-                                            <div className="report-toggle-group">
-                                                {['Yes', 'No'].map(opt => (
-                                                    <button 
-                                                        key={opt}
-                                                        type="button" 
-                                                        className={`report-toggle-btn ${formData.compliance.errorReported === opt ? 'active' : ''}`}
-                                                        onClick={() => handleNestedChange('compliance', 'errorReported', opt)}
-                                                    >
-                                                        {opt}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">
-                                                <span>Errors (Solved / Total)</span>
-                                                <span className="report-field-sublabel">Solved / Total</span>
-                                            </label>
-                                            <div className="report-dual-input">
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">MR Count</label>
                                                 <input 
                                                     type="number" 
-                                                    placeholder="Solved"
-                                                    value={formData.compliance.solvedErrors}
-                                                    onChange={(e) => handleNestedChange('compliance', 'solvedErrors', e.target.value)}
+                                                    placeholder="e.g. 0"
+                                                    value={formData.compliance.mrCount}
+                                                    onChange={(e) => handleNestedChange('compliance', 'mrCount', e.target.value)}
+                                                    className="report-input"
                                                 />
-                                                <span className="report-dual-separator">/</span>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="Total"
-                                                    value={formData.compliance.totalErrors}
-                                                    onChange={(e) => handleNestedChange('compliance', 'totalErrors', e.target.value)}
-                                                />
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Error Reported?</label>
+                                                <div className="report-toggle-group">
+                                                    {['Yes', 'No'].map(opt => (
+                                                        <button 
+                                                            key={opt}
+                                                            type="button" 
+                                                            className={`report-toggle-btn ${formData.compliance.errorReported === opt ? 'active' : ''}`}
+                                                            onClick={() => handleNestedChange('compliance', 'errorReported', opt)}
+                                                        >
+                                                            {opt}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">
+                                                    <span>Errors (Solved / Total)</span>
+                                                    <span className="report-field-sublabel">Solved / Total</span>
+                                                </label>
+                                                <div className="report-dual-input">
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Solved"
+                                                        value={formData.compliance.solvedErrors}
+                                                        onChange={(e) => handleNestedChange('compliance', 'solvedErrors', e.target.value)}
+                                                    />
+                                                    <span className="report-dual-separator">/</span>
+                                                    <input 
+                                                        type="number" 
+                                                        placeholder="Total"
+                                                        value={formData.compliance.totalErrors}
+                                                        onChange={(e) => handleNestedChange('compliance', 'totalErrors', e.target.value)}
+                                                    />
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                            )}
-                        </div>
+                                )}
+                            </div>
+                        )}
 
                         {/* 8. FOLLOW-UP & PENDING WORK */}
-                        <div className={`report-accordion-card ${openSections[8] ? 'open' : ''}`}>
-                            <div className="report-accordion-header" onClick={() => toggleSection(8)}>
-                                <div className="report-accordion-title">
-                                    <span className="report-step-badge">8</span>
-                                    <span>Follow-up & Pending Work (Action Plan)</span>
+                        {canSeeSection('followupPending') && (
+                            <div className={`report-accordion-card ${openSections[8] ? 'open' : ''}`}>
+                                <div className="report-accordion-header" onClick={() => toggleSection(8)}>
+                                    <div className="report-accordion-title">
+                                        <span className="report-step-badge">8</span>
+                                        <span>Follow-up & Pending Work (Action Plan)</span>
+                                    </div>
+                                    <div className={`report-accordion-chevron ${openSections[8] ? 'open' : ''}`}>
+                                        <ChevronDownIcon size={18} />
+                                    </div>
                                 </div>
-                                <div className={`report-accordion-chevron ${openSections[8] ? 'open' : ''}`}>
-                                    <ChevronDownIcon size={18} />
-                                </div>
+                                {openSections[8] && (
+                                    <div className="report-accordion-body">
+                                        <div className="report-form-grid-3" style={{ marginBottom: '16px' }}>
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">July Follow-ups</label>
+                                                <input 
+                                                    type="number" 
+                                                    placeholder="e.g. 0"
+                                                    value={formData.followupPending.julyFollowups}
+                                                    onChange={(e) => handleNestedChange('followupPending', 'julyFollowups', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">August Follow-ups</label>
+                                                <input 
+                                                    type="number" 
+                                                    placeholder="e.g. 85"
+                                                    value={formData.followupPending.augustFollowups}
+                                                    onChange={(e) => handleNestedChange('followupPending', 'augustFollowups', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">September Follow-ups</label>
+                                                <input 
+                                                    type="number" 
+                                                    placeholder="e.g. 37"
+                                                    value={formData.followupPending.septemberFollowups}
+                                                    onChange={(e) => handleNestedChange('followupPending', 'septemberFollowups', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Other Pending Follow-ups</label>
+                                                <input 
+                                                    type="number" 
+                                                    placeholder="e.g. 0"
+                                                    value={formData.followupPending.otherPendingFollowups}
+                                                    onChange={(e) => handleNestedChange('followupPending', 'otherPendingFollowups', e.target.value)}
+                                                    className="report-input"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="report-form-grid-full">
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Reason for Pending Work</label>
+                                                <textarea 
+                                                    placeholder="Enter reason if any..."
+                                                    value={formData.followupPending.reasonPending}
+                                                    onChange={(e) => handleNestedChange('followupPending', 'reasonPending', e.target.value)}
+                                                    className="report-textarea"
+                                                />
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Today's Action Done</label>
+                                                <textarea 
+                                                    placeholder="e.g. Masi ma ne hydra mate inform karyu. Next time aavse..."
+                                                    value={formData.followupPending.todayActionPlan}
+                                                    onChange={(e) => handleNestedChange('followupPending', 'todayActionPlan', e.target.value)}
+                                                    className="report-textarea"
+                                                />
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">Tomorrow's Action Plan</label>
+                                                <textarea 
+                                                    placeholder="Plan for tomorrow..."
+                                                    value={formData.followupPending.tomorrowActionPlan}
+                                                    onChange={(e) => handleNestedChange('followupPending', 'tomorrowActionPlan', e.target.value)}
+                                                    className="report-textarea"
+                                                />
+                                            </div>
+
+                                            <div className="report-field-group">
+                                                <label className="report-field-label">General Remarks & Notes</label>
+                                                <textarea 
+                                                    placeholder="Any additional notes..."
+                                                    value={formData.followupPending.remarks}
+                                                    onChange={(e) => handleNestedChange('followupPending', 'remarks', e.target.value)}
+                                                    className="report-textarea"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
-                            {openSections[8] && (
-                                <div className="report-accordion-body">
-                                    <div className="report-form-grid-3" style={{ marginBottom: '16px' }}>
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">July Follow-ups</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 0"
-                                                value={formData.followupPending.julyFollowups}
-                                                onChange={(e) => handleNestedChange('followupPending', 'julyFollowups', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">August Follow-ups</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 85"
-                                                value={formData.followupPending.augustFollowups}
-                                                onChange={(e) => handleNestedChange('followupPending', 'augustFollowups', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">September Follow-ups</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 37"
-                                                value={formData.followupPending.septemberFollowups}
-                                                onChange={(e) => handleNestedChange('followupPending', 'septemberFollowups', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Other Pending Follow-ups</label>
-                                            <input 
-                                                type="number" 
-                                                placeholder="e.g. 0"
-                                                value={formData.followupPending.otherPendingFollowups}
-                                                onChange={(e) => handleNestedChange('followupPending', 'otherPendingFollowups', e.target.value)}
-                                                className="report-input"
-                                            />
-                                        </div>
+                        )}
+                        {visiblePoints.length > 0 && (
+                            <div className={`report-accordion-card ${openSections[9] ? 'open' : ''}`}>
+                                <div className="report-accordion-header" onClick={() => toggleSection(9)}>
+                                    <div className="report-accordion-title">
+                                        <span className="report-step-badge">9</span>
+                                        <span>Operations</span>
                                     </div>
-
-                                    <div className="report-form-grid-full">
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Reason for Pending Work</label>
-                                            <textarea 
-                                                placeholder="Enter reason if any..."
-                                                value={formData.followupPending.reasonPending}
-                                                onChange={(e) => handleNestedChange('followupPending', 'reasonPending', e.target.value)}
-                                                className="report-textarea"
-                                            />
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Today's Action Done</label>
-                                            <textarea 
-                                                placeholder="e.g. Masi ma ne hydra mate inform karyu. Next time aavse..."
-                                                value={formData.followupPending.todayActionPlan}
-                                                onChange={(e) => handleNestedChange('followupPending', 'todayActionPlan', e.target.value)}
-                                                className="report-textarea"
-                                            />
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">Tomorrow's Action Plan</label>
-                                            <textarea 
-                                                placeholder="Plan for tomorrow..."
-                                                value={formData.followupPending.tomorrowActionPlan}
-                                                onChange={(e) => handleNestedChange('followupPending', 'tomorrowActionPlan', e.target.value)}
-                                                className="report-textarea"
-                                            />
-                                        </div>
-
-                                        <div className="report-field-group">
-                                            <label className="report-field-label">General Remarks & Notes</label>
-                                            <textarea 
-                                                placeholder="Any additional notes..."
-                                                value={formData.followupPending.remarks}
-                                                onChange={(e) => handleNestedChange('followupPending', 'remarks', e.target.value)}
-                                                className="report-textarea"
-                                            />
-                                        </div>
+                                    <div className={`report-accordion-chevron ${openSections[9] ? 'open' : ''}`}>
+                                        <ChevronDownIcon />
                                     </div>
                                 </div>
-                            )}
-                        </div>
+                                {openSections[9] && (
+                                    <div className="report-accordion-body">
+                                        <div className="report-form-grid">
+                                            {visiblePoints.map(({ key, label }) => (
+                                                <div className="report-field-group" key={key}>
+                                                    <label className="report-field-label" htmlFor={`report-${key}`}>{label}</label>
+                                                    <input id={`report-${key}`} className="report-input" type="text" maxLength={1000}
+                                                        value={formData.operations[key] ?? ''}
+                                                        onChange={(e) => handleNestedChange('operations', key, e.target.value)} />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                             </form>

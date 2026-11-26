@@ -1071,6 +1071,39 @@
 
 /* ===== Bills / Medicine Stock tabs + medicine rows (koi hover effect nahi) ===== */
 /* Page ke do hisse: Bills | Medicine Stock (patli underline tabs) */
+.sp-controls-bar.pb-treatment-toolbar {
+  justify-content: flex-end;
+}
+
+.pb-treatment-form {
+  display: grid;
+  gap: 12px;
+}
+
+.pb-treatment-medicines {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pb-treatment-medicines li,
+.pb-treatment-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pb-treatment-medicines li {
+  justify-content: space-between;
+}
+
+.pb-treatment-actions {
+  justify-content: flex-end;
+}
+
 .pb-page-tabs {
   display: flex;
   gap: 4px;
@@ -1884,13 +1917,14 @@
 @media (max-width: 640px) {
   .pb-page-tabs {
     margin-bottom: 12px;
+    overflow-x: auto;
   }
 
   .pharmacy-page .pb-page-tab,
   .pharmacy-page .pb-page-tab:hover,
   .pharmacy-page .pb-page-tab.active,
   .pharmacy-page .pb-page-tab.active:hover {
-    flex: 1;
+    flex: 1 0 auto;
     justify-content: center;
     padding: 9px 6px;
     font-size: 13px;

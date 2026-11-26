@@ -76,6 +76,7 @@ const RolePermissionsCard = ({ onMessage }) => {
     const resolve = (key) => {
         if (userOverride && typeof userOverride.modules[key] === 'boolean') return userOverride.modules[key];
         if (roleOverride && typeof roleOverride.modules[key] === 'boolean') return roleOverride.modules[key];
+        if (key === 'pharmacy-bills:treatment-add') return resolve('pharmacy-bills:create');
         const p = PERMISSION_KEYS.find(x => x.key === key);
         return !!p.defaults[role];
     };
@@ -99,8 +100,15 @@ const RolePermissionsCard = ({ onMessage }) => {
     const handleSave = async () => {
         setSaving(true);
         try {
-            await axios.put(`${API_URL}/permissions`, { role, userId, modules: draft }, authHeader());
-            await fetchOverrides();
+            const { data: saved } = await axios.put(`${API_URL}/permissions`, { role, userId, modules: draft }, authHeader());
+            if (PERMISSION_KEYS.some(({ key }) => draft[key] !== resolve(key) && saved.modules?.[key] !== draft[key])) {
+                throw new Error('The backend did not save all changes. Check that it is running the latest version.');
+            }
+            setOverrides(current => [
+                ...current.filter(item => item.role !== role || (item.userId || '') !== userId),
+                saved
+            ]);
+            setPopup(null);
             onMessage(`${targetName} permissions saved successfully`, 'success');
         } catch (err) {
             const reason = err.response?.data?.message || err.message;
@@ -206,8 +214,7 @@ const RolePermissionsCard = ({ onMessage }) => {
                                     {m.label}
                                 </span>
                                 <div className="perm-item-controls">
-                                    {/* Page ke andar ke options, sirf tab jab link on ho */}
-                                    {isOn && m.actions && (
+                                    {(isOn || m.key === 'pharmacy-bills') && m.actions && (
                                         <button
                                             type="button"
                                             className={`perm-options-btn ${isOpen ? 'active' : ''}`}
@@ -281,7 +288,7 @@ const RolePermissionsCard = ({ onMessage }) => {
                                             <input
                                                 type="checkbox"
                                                 checked={!!draft[key]}
-                                                disabled={popup.mode === 'all'}
+                                                disabled={saving || popup.mode === 'all'}
                                                 onChange={e => updateDraft({ ...draft, [key]: e.target.checked })}
                                             />
                                             <span>{a.label}</span>
@@ -293,10 +300,11 @@ const RolePermissionsCard = ({ onMessage }) => {
 
                         <div className="perm-modal-footer">
                             <span className="perm-modal-count">{popupSelected}/{popupModule.actions.length} selected</span>
-                            <button type="button" className="perm-reset-btn" onClick={cancelPopup}>Cancel</button>
-                            <button type="button" className="settings-btn-save" onClick={() => setPopup(null)}>Done</button>
+                            <button type="button" className="perm-reset-btn" disabled={saving} onClick={cancelPopup}>Cancel</button>
+                            <button type="button" className="settings-btn-save" disabled={saving} onClick={isDirty ? handleSave : () => setPopup(null)}>
+                                {saving ? 'Saving...' : isDirty ? 'Save Permissions' : 'Done'}
+                            </button>
                         </div>
-                        <p className="perm-modal-hint">After Done, click <strong>Save Permissions</strong> below.</p>
                     </div>
                 </div>
             )}

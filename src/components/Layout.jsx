@@ -116,14 +116,14 @@ const Layout = ({ children }) => {
               <span>Dashboard</span>
             </Link>
           </li>
-          {PERMISSION_MODULES.filter(m => can(m.key)).map(m => {
+          {PERMISSION_MODULES.filter(m => can(m.key) || (m.key === 'pharmacy-bills' && can('pharmacy-bills:treatment-view'))).map(m => {
             const Icon = m.icon;
             const isActive = m.isActive ? m.isActive(location.pathname) : location.pathname === m.path;
             return (
               <li key={m.key} className={isActive ? 'active' : ''} onClick={closeMobileMenu}>
                 <Link to={m.path}>
                   <Icon size={14} />
-                  <span>{m.label}</span>
+                  <span>{m.key === 'pharmacy-bills' && !can(m.key) ? 'Treatment' : m.label}</span>
                 </Link>
               </li>
             );

@@ -164,7 +164,7 @@ function App() {
           isAuthenticated ? <RequireModule module="complaints"><Layout><Complaints /></Layout></RequireModule> : <Navigate to="/login" />
         } />
         <Route path="/pharmacy-bills" element={
-          isAuthenticated ? <RequireModule module="pharmacy-bills"><Layout><PharmacyBills /></Layout></RequireModule> : <Navigate to="/login" />
+          isAuthenticated ? <RequireModule module="pharmacy-bills" alternative="pharmacy-bills:treatment-view"><Layout><PharmacyBills /></Layout></RequireModule> : <Navigate to="/login" />
         } />
         <Route path="/attendance" element={
           isAuthenticated ? <RequireModule module="attendance"><Layout><Attendance /></Layout></RequireModule> : <Navigate to="/login" />

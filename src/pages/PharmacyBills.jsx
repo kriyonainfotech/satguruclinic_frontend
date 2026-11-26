@@ -9,6 +9,7 @@ import MonthYearPicker from '../components/MonthYearPicker';
 import usePermissions from '../permissions/usePermissions';
 import MedicineStock from '../components/MedicineStock';
 import Medicines from './Medicines';
+import Treatments from './Treatments';
 import './PharmacyBills.css';
 
 const STATUS_OPTIONS = [
@@ -80,7 +81,6 @@ const PharmacyBills = () => {
 
   const [bills, setBills] = useState([]);
   const [loading, setLoading] = useState(true);
-  // 'bills' = bills list, 'stock' = medicine stock tracking, 'medicines' = medicine master list (packages bhi yahi use karte hain)
   const [activeTab, setActiveTab] = useState('bills');
   const [medicines, setMedicines] = useState([]);
   const [search, setSearch] = useState('');
@@ -491,7 +491,6 @@ const PharmacyBills = () => {
         )}
       </div>
 
-      {/* Teen hisse: Bills (add / payments), Medicine Stock (tracking) aur Medicines (master list) */}
       <div className="pb-page-tabs" role="tablist">
           <button
             type="button"
@@ -529,10 +528,22 @@ const PharmacyBills = () => {
             <ClipboardListIcon size={16} />
             <span>Medicines</span>
           </button>
+          {perm('treatment-view') && <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'treatment'}
+            className={`pb-page-tab${activeTab === 'treatment' ? ' active' : ''}`}
+            onClick={() => setActiveTab('treatment')}
+          >
+            <ClipboardListIcon size={16} />
+            <span>Treatment</span>
+          </button>}
       </div>
 
       {activeTab === 'medicines' ? (
         <Medicines />
+      ) : activeTab === 'treatment' && perm('treatment-view') ? (
+        <Treatments />
       ) : activeTab === 'stock' && perm('stock-tracking') ? (
         <MedicineStock />
       ) : (
@@ -1226,4 +1237,15 @@ const PharmacyBills = () => {
   );
 };
 
-export default PharmacyBills;
+export default function PharmacyAccess() {
+  const { can } = usePermissions();
+  if (can('pharmacy-bills')) return <PharmacyBills />;
+  if (!can('pharmacy-bills:treatment-view')) return null;
+
+  return (
+    <div className="task-page-container pharmacy-page">
+      <div className="page-header"><h2>Treatment</h2></div>
+      <Treatments />
+    </div>
+  );
+}

@@ -72,7 +72,10 @@ const usePermissions = () => {
   const can = (key) => {
     if (user.role === 'superadmin') return true;
     const moduleKey = key.split(':')[0];
-    if (!modules[moduleKey]) return false;
+    if (key !== 'pharmacy-bills:treatment-view' && !modules[moduleKey]) return false;
+    if (key === 'pharmacy-bills:treatment-add' && modules[key] === undefined) {
+      return modules['pharmacy-bills:create'] ?? getDefaultModules(user.role)['pharmacy-bills:create'];
+    }
     if (modules[key] === undefined) return !!getDefaultModules(user.role)[key];
     return !!modules[key];
   };
