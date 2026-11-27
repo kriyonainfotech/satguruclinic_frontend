@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { PlusIcon, TrashIcon, CalendarIcon } from '../components/Icons';
 import CustomSelect from '../components/CustomSelect';
 import CalendarPicker from '../components/CalendarPicker';
 import '../App.css';
 import './Payments.css';
 import moment from 'moment';
+import axios from 'axios';
 import usePermissions from '../permissions/usePermissions';
 
 const MONTH_LIST = [
@@ -23,27 +24,81 @@ const MONTH_LIST = [
   { val: '12', label: 'December' },
 ];
 
+const journalRequest = (method, path = '', data) => axios({
+    method,
+    url: `${import.meta.env.VITE_API_BASE_URL}/home-expenses${path}`,
+    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+    data,
+});
+
+function readBrowserJournal() {
+    try {
+        const members = JSON.parse(localStorage.getItem('homeMembers') || '[]');
+        const expenses = JSON.parse(localStorage.getItem('homeExpenses') || '[]');
+        if (members.length || expenses.length) return { members, expenses };
+    } catch {
+        return null;
+    }
+    return null;
+}
+
 export default function HomeExpense() {
     const { can } = usePermissions();
     const perm = (action) => can('home-expense:' + action);
+    const [members, setMembers] = useState([]);
+    const [expenses, setExpenses] = useState([]);
+    const [loadError, setLoadError] = useState('');
+    const [saveError, setSaveError] = useState('');
+    const saving = useRef(false);
+    const requestNumber = useRef(0);
+    const [browserJournal, setBrowserJournal] = useState(() =>
+        JSON.parse(localStorage.getItem('user') || '{}').role === 'superadmin' ? readBrowserJournal() : null
+    );
 
-    const [members, setMembers] = useState(() => {
-        const local = localStorage.getItem('homeMembers');
-        return local ? JSON.parse(local) : [];
-    });
-    
-    const [expenses, setExpenses] = useState(() => {
-        const local = localStorage.getItem('homeExpenses');
-        return local ? JSON.parse(local) : [];
-    });
+    const refresh = useCallback(async () => {
+        const request = ++requestNumber.current;
+        try {
+            const { data } = await journalRequest('get');
+            if (request !== requestNumber.current) return;
+            setMembers(data.members);
+            setExpenses(data.expenses);
+            setLoadError('');
+        } catch (error) {
+            if (request !== requestNumber.current) return;
+            setMembers([]);
+            setExpenses([]);
+            setLoadError(error.response?.status === 404
+                ? 'The running backend does not have the Home Expense API. Restart the backend and reload this page.'
+                : error.response?.data?.message || 'Could not load Home Expense.');
+        }
+    }, []);
 
     useEffect(() => {
-        localStorage.setItem('homeMembers', JSON.stringify(members));
-    }, [members]);
+        refresh();
+        const interval = window.setInterval(refresh, 15000);
+        window.addEventListener('focus', refresh);
+        return () => {
+            ++requestNumber.current;
+            window.clearInterval(interval);
+            window.removeEventListener('focus', refresh);
+        };
+    }, [refresh]);
 
-    useEffect(() => {
-        localStorage.setItem('homeExpenses', JSON.stringify(expenses));
-    }, [expenses]);
+    const updateJournal = async (method, path, data) => {
+        if (saving.current) return false;
+        saving.current = true;
+        setSaveError('');
+        try {
+            await journalRequest(method, path, data);
+            await refresh();
+            return true;
+        } catch (error) {
+            setSaveError(error.response?.data?.message || 'Could not save Home Expense.');
+            return false;
+        } finally {
+            saving.current = false;
+        }
+    };
 
     const [activeMember, setActiveMember] = useState('All');
     
@@ -67,47 +122,47 @@ export default function HomeExpense() {
 
     const [fullPurposeText, setFullPurposeText] = useState(null);
 
-    const handleAddMember = (e) => {
+    const handleAddMember = async (e) => {
         e.preventDefault();
-        if (!newMemberName.trim()) return;
-        const newMember = { id: Date.now().toString(), name: newMemberName.trim() };
-        setMembers([...members, newMember]);
+        const name = newMemberName.trim();
+        if (!name || !await updateJournal('post', '/members', { name })) return;
         setNewMemberName('');
         setShowMemberModal(false);
-        if (members.length === 0) setActiveMember(newMember.id);
     };
 
-    const handleAddExpense = (e) => {
+    const handleAddExpense = async (e) => {
         e.preventDefault();
-        if (!expenseAmount || !expensePurpose || !expenseMember) return;
-        
-        const newExp = {
-            id: Date.now().toString(),
+        if (!await updateJournal('post', '/expenses', {
             memberId: expenseMember,
             date: expenseDate,
             amount: Number(expenseAmount),
             purpose: expensePurpose,
-            createdAt: new Date().toISOString()
-        };
-        setExpenses([newExp, ...expenses]);
+        })) return;
         setShowExpenseModal(false);
         setExpenseAmount('');
         setExpensePurpose('');
     };
 
-    const handleDeleteMember = (memberId, memberName, e) => {
-        if (e) e.stopPropagation();
-        if (window.confirm(`Are you sure you want to delete member "${memberName}"?`)) {
-            setMembers(prev => prev.filter(m => m.id !== memberId));
-            if (activeMember === memberId) {
-                setActiveMember('All');
-            }
+    const handleDeleteMember = async (memberId, memberName, e) => {
+        e.stopPropagation();
+        if (window.confirm(`Are you sure you want to delete member "${memberName}"?`) &&
+            await updateJournal('delete', `/members/${memberId}`) && activeMember === memberId) {
+            setActiveMember('All');
         }
     };
 
-    const handleDeleteExpense = (id) => {
-        if (window.confirm("Delete this expense?")) {
-            setExpenses(expenses.filter(e => e.id !== id));
+    const handleDeleteExpense = async (id) => {
+        if (window.confirm('Delete this expense?')) {
+            await updateJournal('delete', `/expenses/${id}`);
+        }
+    };
+
+    const importBrowserJournal = async () => {
+        if (window.confirm('Import the Home Expense records saved in this browser into the shared journal?') &&
+            await updateJournal('post', '/import', browserJournal)) {
+            localStorage.removeItem('homeMembers');
+            localStorage.removeItem('homeExpenses');
+            setBrowserJournal(null);
         }
     };
 
@@ -157,6 +212,13 @@ export default function HomeExpense() {
                     </div>
                     <div>
                         <h2 className="payments-title">Home Expense</h2>
+                        {browserJournal && (
+                            <button type="button" className="btn btn-sm" onClick={importBrowserJournal}>
+                                Import browser records
+                            </button>
+                        )}
+                        {loadError && <p role="alert">{loadError}</p>}
+                        {saveError && !showMemberModal && !showExpenseModal && <p role="alert">{saveError}</p>}
                     </div>
                 </div>
                 <div className="payments-header-controls">
@@ -350,13 +412,14 @@ export default function HomeExpense() {
                                 <th>MEMBER</th>
                                 <th>PURPOSE</th>
                                 <th>AMOUNT</th>
+                                <th>ADDED BY</th>
                                 <th className="text-right">ACTION</th>
                             </tr>
                         </thead>
                         <tbody>
                             {filteredExpenses.length === 0 ? (
                                 <tr>
-                                    <td colSpan="5" style={{ textAlign: 'center', padding: '20px', color: '#64748b' }}>No expenses found for selected filters.</td>
+                                    <td colSpan="6" style={{ textAlign: 'center', padding: '20px', color: '#64748b' }}>No expenses found for selected filters.</td>
                                 </tr>
                             ) : (
                                 filteredExpenses.map(exp => {
@@ -381,6 +444,7 @@ export default function HomeExpense() {
                                                 )}
                                             </td>
                                             <td style={{ color: '#ef4444', fontWeight: 600 }}>{R}{exp.amount.toLocaleString()}</td>
+                                            <td>{exp.addedBy?.name || "Unknown"}</td>
                                             <td className="text-right">
                                                 <div className="payments-table-actions">
                                                     {perm('expense-delete') && (
@@ -420,6 +484,7 @@ export default function HomeExpense() {
                                             <div className="pay-card-client-info">
                                                 <h4 className="pay-card-client-name" title={memberName}>{memberName}</h4>
                                                 <span className="pay-card-id-badge">{formattedDate}</span>
+                                                <span>Added by {exp.addedBy?.name || "Unknown"}</span>
                                             </div>
                                         </div>
                                         <span className="pay-exp-amount-pill">
@@ -471,6 +536,7 @@ export default function HomeExpense() {
                             <button onClick={() => setShowMemberModal(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '20px' }}>&times;</button>
                         </div>
                         <form onSubmit={handleAddMember}>
+                            {saveError && <p role="alert">{saveError}</p>}
                             <div style={{ marginBottom: '16px' }}>
                                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#1e293b', marginBottom: '6px' }}>Add New Member</label>
                                 <div style={{ display: 'flex', gap: '8px' }}>
@@ -525,6 +591,7 @@ export default function HomeExpense() {
                             <button onClick={() => setShowExpenseModal(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '20px' }}>&times;</button>
                         </div>
                         <form onSubmit={handleAddExpense}>
+                            {saveError && <p role="alert">{saveError}</p>}
                             <div style={{ marginBottom: '16px' }}>
                                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#1e293b', marginBottom: '6px' }}>Date *</label>
                                 <CalendarPicker 

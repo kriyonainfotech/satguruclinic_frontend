@@ -18,7 +18,7 @@ import './DailyReport.css';
 const operationPoints = [
     { key: 'pcCamera', label: 'PC / Camera' },
     { key: 'stockCheck', label: 'Stock Check' },
-    { key: 'medicineAgency', label: 'Medicine Agency' },
+    { key: 'medicineAgency', label: 'Medicine Arrange' },
     { key: 'medicineOrder', label: 'Medicine Order' },
     { key: 'ptBill', label: 'PT Bill' }
 ];
