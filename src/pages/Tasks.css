@@ -427,6 +427,12 @@
   width: fit-content;
 }
 
+.task-priority-badge.priority-urgent {
+  background: #991b1b;
+  color: #fff;
+  border: 1px solid #991b1b;
+}
+
 .task-priority-badge.priority-high {
   background: #fef2f2;
   color: #dc2626;

@@ -37,6 +37,11 @@ export default function DailyReport() {
     const { can } = usePermissions();
     const perm = (action) => can('daily-reports:' + action);
     const canSeeSection = (section) => perm('section-' + section);
+    const canSeeFollowupCalls = perm('calling-followup');
+    const canSeeSSeriesCalls = perm('calling-s-series');
+    const canSeeGoogleReviews = perm('calling-google-review');
+    const canSeeCallingLeads = canSeeSection('callingLeads');
+    const showCallingSection = canSeeCallingLeads || canSeeFollowupCalls || canSeeSSeriesCalls || canSeeGoogleReviews;
     const visiblePoints = operationPoints.filter(({ key }) => perm('point-' + key));
     const myId = currentUser.id || currentUser._id;
     // Apni report = 'submit', kisi aur ki report = 'edit'
@@ -122,6 +127,7 @@ export default function DailyReport() {
             totalLeads: '',
             todayLeads: '',
             followupCalls: '',
+            sSeriesCalls: '',
             convertedLeadsTotal: '',
             convertedLeadsToday: '',
             phoneLeads: '',
@@ -743,7 +749,7 @@ export default function DailyReport() {
                                         {canSeeSection('targetSales') && <th>TODAY SALES</th>}
                                         {canSeeSection('taskManagement') && <th>TASKS (DONE/TOTAL)</th>}
                                         {canSeeSection('patientDetails') && <th>DONE PATIENTS</th>}
-                                        {canSeeSection('callingLeads') && <th>REVIEWS</th>}
+                                        {canSeeGoogleReviews && <th>REVIEWS</th>}
                                         {canSeeSection('compliance') && <th>GROOMING / OATH</th>}
                                         <th className="text-right">ACTIONS</th>
                                     </tr>
@@ -786,7 +792,7 @@ export default function DailyReport() {
                                                 {canSeeSection('patientDetails') && (
                                                     <td>{p.todayDonePatients || 0}</td>
                                                 )}
-                                                {canSeeSection('callingLeads') && (
+                                                {canSeeGoogleReviews && (
                                                     <td>{c.googleReviewsDone || 0} / {c.googleReviewsTarget || 0}</td>
                                                 )}
                                                 {canSeeSection('compliance') && (
@@ -1096,44 +1102,58 @@ export default function DailyReport() {
                             )}
 
                             {/* 3. Calling & Leads */}
-                            {canSeeSection('callingLeads') && (
+                            {showCallingSection && (
                                 <div className="view-report-section">
                                     <div className="view-section-header" style={{ color: '#9333ea' }}>
                                         <span>3. Calling & Leads</span>
                                     </div>
                                     <div className="view-compact-grid">
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Calling (Done / Target)</span>
-                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.totalCallingDone || 0} / {viewingReportModal.callingLeads?.totalCallingTarget || 0}</span>
-                                        </div>
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Today Calling</span>
-                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.todayCalling || 0}</span>
-                                        </div>
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Follow-up Calls</span>
-                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.followupCalls || 0}</span>
-                                        </div>
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Leads (Today / Total)</span>
-                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.todayLeads || 0} / {viewingReportModal.callingLeads?.totalLeads || 0}</span>
-                                        </div>
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Converted Leads (Today / Total)</span>
-                                            <span className="view-cell-val positive">{viewingReportModal.callingLeads?.convertedLeadsToday || 0} / {viewingReportModal.callingLeads?.convertedLeadsTotal || 0}</span>
-                                        </div>
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Phone Leads</span>
-                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.phoneLeads || 0}</span>
-                                        </div>
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Meta Leads</span>
-                                            <span className="view-cell-val">{viewingReportModal.callingLeads?.metaLeads || 0}</span>
-                                        </div>
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Reviews (Done / Target)</span>
-                                            <span className="view-cell-val primary">{viewingReportModal.callingLeads?.googleReviewsDone || 0} / {viewingReportModal.callingLeads?.googleReviewsTarget || 0}</span>
-                                        </div>
+                                        {canSeeCallingLeads && (
+                                            <>
+                                                <div className="view-cell">
+                                                    <span className="view-cell-label">Calling (Done / Target)</span>
+                                                    <span className="view-cell-val">{viewingReportModal.callingLeads?.totalCallingDone || 0} / {viewingReportModal.callingLeads?.totalCallingTarget || 0}</span>
+                                                </div>
+                                                <div className="view-cell">
+                                                    <span className="view-cell-label">Today Calling</span>
+                                                    <span className="view-cell-val">{viewingReportModal.callingLeads?.todayCalling || 0}</span>
+                                                </div>
+                                                <div className="view-cell">
+                                                    <span className="view-cell-label">Leads (Today / Total)</span>
+                                                    <span className="view-cell-val">{viewingReportModal.callingLeads?.todayLeads || 0} / {viewingReportModal.callingLeads?.totalLeads || 0}</span>
+                                                </div>
+                                                <div className="view-cell">
+                                                    <span className="view-cell-label">Converted Leads (Today / Total)</span>
+                                                    <span className="view-cell-val positive">{viewingReportModal.callingLeads?.convertedLeadsToday || 0} / {viewingReportModal.callingLeads?.convertedLeadsTotal || 0}</span>
+                                                </div>
+                                                <div className="view-cell">
+                                                    <span className="view-cell-label">Phone Leads</span>
+                                                    <span className="view-cell-val">{viewingReportModal.callingLeads?.phoneLeads || 0}</span>
+                                                </div>
+                                                <div className="view-cell">
+                                                    <span className="view-cell-label">Meta Leads</span>
+                                                    <span className="view-cell-val">{viewingReportModal.callingLeads?.metaLeads || 0}</span>
+                                                </div>
+                                            </>
+                                        )}
+                                        {canSeeFollowupCalls && (
+                                            <div className="view-cell">
+                                                <span className="view-cell-label">Follow-up Calls</span>
+                                                <span className="view-cell-val">{viewingReportModal.callingLeads?.followupCalls || 0}</span>
+                                            </div>
+                                        )}
+                                        {canSeeSSeriesCalls && (
+                                            <div className="view-cell">
+                                                <span className="view-cell-label">S Series Calls</span>
+                                                <span className="view-cell-val">{viewingReportModal.callingLeads?.sSeriesCalls || 0}</span>
+                                            </div>
+                                        )}
+                                        {canSeeGoogleReviews && (
+                                            <div className="view-cell">
+                                                <span className="view-cell-label">Reviews (Done / Target)</span>
+                                                <span className="view-cell-val primary">{viewingReportModal.callingLeads?.googleReviewsDone || 0} / {viewingReportModal.callingLeads?.googleReviewsTarget || 0}</span>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             )}
@@ -1683,7 +1703,7 @@ export default function DailyReport() {
                         )}
 
                         {/* 4. CALLING & LEADS */}
-                        {canSeeSection('callingLeads') && (
+                        {showCallingSection && (
                             <div className={`report-accordion-card ${openSections[4] ? 'open' : ''}`}>
                                 <div className="report-accordion-header" onClick={() => toggleSection(4)}>
                                     <div className="report-accordion-title">
@@ -1697,137 +1717,154 @@ export default function DailyReport() {
                                 {openSections[4] && (
                                     <div className="report-accordion-body">
                                         <div className="report-form-grid">
-                                            <div className="report-field-group">
-                                                <label className="report-field-label">
-                                                    <span>Total Calling</span>
-                                                    <span className="report-field-sublabel">Target / Done</span>
-                                                </label>
-                                                <div className="report-dual-input">
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Target (e.g. 150)"
-                                                        value={formData.callingLeads.totalCallingTarget}
-                                                        onChange={(e) => handleNestedChange('callingLeads', 'totalCallingTarget', e.target.value)}
-                                                    />
-                                                    <span className="report-dual-separator">/</span>
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Done (e.g. 141)"
-                                                        value={formData.callingLeads.totalCallingDone}
-                                                        onChange={(e) => handleNestedChange('callingLeads', 'totalCallingDone', e.target.value)}
+                                            {canSeeCallingLeads && (
+                                                <>
+                                                    <div className="report-field-group">
+                                                        <label className="report-field-label">
+                                                            <span>Total Calling</span>
+                                                            <span className="report-field-sublabel">Target / Done</span>
+                                                        </label>
+                                                        <div className="report-dual-input">
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Target (e.g. 150)"
+                                                                value={formData.callingLeads.totalCallingTarget}
+                                                                onChange={(e) => handleNestedChange('callingLeads', 'totalCallingTarget', e.target.value)}
+                                                            />
+                                                            <span className="report-dual-separator">/</span>
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Done (e.g. 141)"
+                                                                value={formData.callingLeads.totalCallingDone}
+                                                                onChange={(e) => handleNestedChange('callingLeads', 'totalCallingDone', e.target.value)}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                    <div className="report-field-group">
+                                                        <label className="report-field-label">
+                                                            <span>Total Leads vs Today's Leads</span>
+                                                            <span className="report-field-sublabel">Total / Today</span>
+                                                        </label>
+                                                        <div className="report-dual-input">
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Total"
+                                                                value={formData.callingLeads.totalLeads}
+                                                                onChange={(e) => handleNestedChange('callingLeads', 'totalLeads', e.target.value)}
+                                                            />
+                                                            <span className="report-dual-separator">/</span>
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Today"
+                                                                value={formData.callingLeads.todayLeads}
+                                                                onChange={(e) => handleNestedChange('callingLeads', 'todayLeads', e.target.value)}
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="report-field-group">
+                                                        <label className="report-field-label">
+                                                            <span>Converted Leads</span>
+                                                            <span className="report-field-sublabel">Total / Today</span>
+                                                        </label>
+                                                        <div className="report-dual-input">
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Total Converted"
+                                                                value={formData.callingLeads.convertedLeadsTotal}
+                                                                onChange={(e) => handleNestedChange('callingLeads', 'convertedLeadsTotal', e.target.value)}
+                                                            />
+                                                            <span className="report-dual-separator">/</span>
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Today Converted"
+                                                                value={formData.callingLeads.convertedLeadsToday}
+                                                                onChange={(e) => handleNestedChange('callingLeads', 'convertedLeadsToday', e.target.value)}
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="report-field-group">
+                                                        <label className="report-field-label">
+                                                            <span>Phone Leads / Meta Leads</span>
+                                                            <span className="report-field-sublabel">Phone / Meta</span>
+                                                        </label>
+                                                        <div className="report-dual-input">
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Phone Leads"
+                                                                value={formData.callingLeads.phoneLeads}
+                                                                onChange={(e) => handleNestedChange('callingLeads', 'phoneLeads', e.target.value)}
+                                                            />
+                                                            <span className="report-dual-separator">/</span>
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Meta Leads"
+                                                                value={formData.callingLeads.metaLeads}
+                                                                onChange={(e) => handleNestedChange('callingLeads', 'metaLeads', e.target.value)}
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="report-field-group">
+                                                        <label className="report-field-label">Medium Calls</label>
+                                                        <input 
+                                                            type="number" 
+                                                            placeholder="e.g. 10"
+                                                            value={formData.callingLeads.mediumCalls}
+                                                            onChange={(e) => handleNestedChange('callingLeads', 'mediumCalls', e.target.value)}
+                                                            className="report-input"
+                                                        />
+                                                    </div>
+                                                </>
+                                            )}
+                                            {canSeeFollowupCalls && (
+                                                <div className="report-field-group">
+                                                    <label className="report-field-label">Follow-up Calls</label>
+                                                    <input
+                                                        type="number"
+                                                        placeholder="e.g. 95"
+                                                        value={formData.callingLeads.followupCalls}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'followupCalls', e.target.value)}
+                                                        className="report-input"
                                                     />
                                                 </div>
-                                            </div>
-
-                                            <div className="report-field-group">
-                                                <label className="report-field-label">Follow-up Calls</label>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="e.g. 95"
-                                                    value={formData.callingLeads.followupCalls}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'followupCalls', e.target.value)}
-                                                    className="report-input"
-                                                />
-                                            </div>
-
-                                            <div className="report-field-group">
-                                                <label className="report-field-label">
-                                                    <span>Total Leads vs Today's Leads</span>
-                                                    <span className="report-field-sublabel">Total / Today</span>
-                                                </label>
-                                                <div className="report-dual-input">
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Total"
-                                                        value={formData.callingLeads.totalLeads}
-                                                        onChange={(e) => handleNestedChange('callingLeads', 'totalLeads', e.target.value)}
-                                                    />
-                                                    <span className="report-dual-separator">/</span>
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Today"
-                                                        value={formData.callingLeads.todayLeads}
-                                                        onChange={(e) => handleNestedChange('callingLeads', 'todayLeads', e.target.value)}
+                                            )}
+                                            {canSeeSSeriesCalls && (
+                                                <div className="report-field-group">
+                                                    <label className="report-field-label">S Series Calls</label>
+                                                    <input
+                                                        type="number"
+                                                        placeholder="e.g. 10"
+                                                        value={formData.callingLeads.sSeriesCalls}
+                                                        onChange={(e) => handleNestedChange('callingLeads', 'sSeriesCalls', e.target.value)}
+                                                        className="report-input"
                                                     />
                                                 </div>
-                                            </div>
-
-                                            <div className="report-field-group">
-                                                <label className="report-field-label">
-                                                    <span>Converted Leads</span>
-                                                    <span className="report-field-sublabel">Total / Today</span>
-                                                </label>
-                                                <div className="report-dual-input">
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Total Converted"
-                                                        value={formData.callingLeads.convertedLeadsTotal}
-                                                        onChange={(e) => handleNestedChange('callingLeads', 'convertedLeadsTotal', e.target.value)}
-                                                    />
-                                                    <span className="report-dual-separator">/</span>
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Today Converted"
-                                                        value={formData.callingLeads.convertedLeadsToday}
-                                                        onChange={(e) => handleNestedChange('callingLeads', 'convertedLeadsToday', e.target.value)}
-                                                    />
+                                            )}
+                                            {canSeeGoogleReviews && (
+                                                <div className="report-field-group">
+                                                    <label className="report-field-label">
+                                                        <span>Google Reviews</span>
+                                                        <span className="report-field-sublabel">Target / Achieved</span>
+                                                    </label>
+                                                    <div className="report-dual-input">
+                                                        <input
+                                                            type="number"
+                                                            placeholder="Target (e.g. 4)"
+                                                            value={formData.callingLeads.googleReviewsTarget}
+                                                            onChange={(e) => handleNestedChange('callingLeads', 'googleReviewsTarget', e.target.value)}
+                                                        />
+                                                        <span className="report-dual-separator">/</span>
+                                                        <input
+                                                            type="number"
+                                                            placeholder="Done (e.g. 4)"
+                                                            value={formData.callingLeads.googleReviewsDone}
+                                                            onChange={(e) => handleNestedChange('callingLeads', 'googleReviewsDone', e.target.value)}
+                                                        />
+                                                    </div>
                                                 </div>
-                                            </div>
-
-                                            <div className="report-field-group">
-                                                <label className="report-field-label">
-                                                    <span>Phone Leads / Meta Leads</span>
-                                                    <span className="report-field-sublabel">Phone / Meta</span>
-                                                </label>
-                                                <div className="report-dual-input">
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Phone Leads"
-                                                        value={formData.callingLeads.phoneLeads}
-                                                        onChange={(e) => handleNestedChange('callingLeads', 'phoneLeads', e.target.value)}
-                                                    />
-                                                    <span className="report-dual-separator">/</span>
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Meta Leads"
-                                                        value={formData.callingLeads.metaLeads}
-                                                        onChange={(e) => handleNestedChange('callingLeads', 'metaLeads', e.target.value)}
-                                                    />
-                                                </div>
-                                            </div>
-
-                                            <div className="report-field-group">
-                                                <label className="report-field-label">Medium Calls</label>
-                                                <input 
-                                                    type="number" 
-                                                    placeholder="e.g. 10"
-                                                    value={formData.callingLeads.mediumCalls}
-                                                    onChange={(e) => handleNestedChange('callingLeads', 'mediumCalls', e.target.value)}
-                                                    className="report-input"
-                                                />
-                                            </div>
-
-                                            <div className="report-field-group">
-                                                <label className="report-field-label">
-                                                    <span>Google Reviews</span>
-                                                    <span className="report-field-sublabel">Target / Achieved</span>
-                                                </label>
-                                                <div className="report-dual-input">
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Target (e.g. 4)"
-                                                        value={formData.callingLeads.googleReviewsTarget}
-                                                        onChange={(e) => handleNestedChange('callingLeads', 'googleReviewsTarget', e.target.value)}
-                                                    />
-                                                    <span className="report-dual-separator">/</span>
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Done (e.g. 4)"
-                                                        value={formData.callingLeads.googleReviewsDone}
-                                                        onChange={(e) => handleNestedChange('callingLeads', 'googleReviewsDone', e.target.value)}
-                                                    />
-                                                </div>
-                                            </div>
+                                            )}
                                         </div>
                                     </div>
                                 )}

@@ -21,6 +21,7 @@ import {
   ShieldCheckIcon,
   CameraIcon
 } from '../components/Icons';
+import Modal from '../components/Modal';
 import ClockInCameraModal from '../components/ClockInCameraModal';
 import StatusDropdown from '../components/StatusDropdown';
 import './Dashboard.css';
@@ -94,6 +95,9 @@ const Dashboard = () => {
 
   const [attendance, setAttendance] = useState(null);
   const [loadingAction, setLoadingAction] = useState(false);
+  const [attendanceAction, setAttendanceAction] = useState(null);
+  const [leaveReason, setLeaveReason] = useState('');
+  const [attendanceError, setAttendanceError] = useState('');
   const [walletData, setWalletData] = useState(null);
   const [upcomingHolidays, setUpcomingHolidays] = useState([]);
   const [teamPerfData, setTeamPerfData] = useState([]);
@@ -190,33 +194,23 @@ const Dashboard = () => {
     return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768;
   };
 
-  // Clock in handler - opens camera modal on mobile, or clocks in directly on computer/desktop
-  const handleClockInClick = async (shiftIndex = 0, shiftLabel = 'Duty') => {
+  const openAttendanceAction = (action) => {
+    setAttendanceError('');
+    setLeaveReason('');
+    setAttendanceAction(action);
+  };
+
+  const handleClockInClick = (shiftIndex, shiftLabel, isReturning) => {
     if (isMobileDevice()) {
-      // On mobile devices, require live photo capture
-      setCameraModal({
-        isOpen: true,
-        shiftIndex,
-        shiftName: shiftLabel
-      });
-    } else {
-      // On computer / desktop, clock in directly without photo
-      setLoadingAction(true);
-      try {
-        const token = localStorage.getItem('token');
-        await axios.post(`${import.meta.env.VITE_API_BASE_URL}/attendance/clock-in`, {
-          shiftIndex,
-          isMobile: false
-        }, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        fetchTodayAttendance();
-      } catch (error) {
-        alert(error.response?.data?.message || 'Error clocking in');
-      } finally {
-        setLoadingAction(false);
-      }
+      setCameraModal({ isOpen: true, shiftIndex, shiftName: shiftLabel });
+      return;
     }
+    openAttendanceAction({
+      endpoint: 'clock-in',
+      label: isReturning ? 'Clock In Again' : 'Clock In',
+      shiftLabel,
+      payload: { shiftIndex, isMobile: false }
+    });
   };
 
   // Submits clock-in with live captured photo (for mobile)
@@ -233,7 +227,7 @@ const Dashboard = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
       setCameraModal({ isOpen: false, shiftIndex: 0, shiftName: '' });
-      fetchTodayAttendance();
+      await fetchTodayAttendance();
     } catch (error) {
       alert(error.response?.data?.message || 'Error clocking in');
     } finally {
@@ -242,19 +236,38 @@ const Dashboard = () => {
     }
   };
 
-  const handleClockOut = async (shiftIndex = 0) => {
-    if (!window.confirm('Are you sure you want to clock out?')) return;
+  const handleClockOut = (shiftIndex, clockIn, shiftLabel, temporaryLeave = false) => {
+    openAttendanceAction({
+      endpoint: 'clock-out',
+      label: temporaryLeave ? 'Take Temporary Leave' : 'Clock Out',
+      shiftLabel,
+      temporaryLeave,
+      payload: { shiftIndex, clockIn }
+    });
+  };
+
+  const confirmAttendanceAction = async (event) => {
+    event.preventDefault();
+    if (loadingAction || !attendanceAction) return;
+    const { endpoint, payload, temporaryLeave } = attendanceAction;
+    if (temporaryLeave && !leaveReason.trim()) return;
+    setAttendanceError('');
     setLoadingAction(true);
     try {
       const token = localStorage.getItem('token');
-      await axios.post(`${import.meta.env.VITE_API_BASE_URL}/attendance/clock-out`, { shiftIndex }, {
+      await axios.post(`${import.meta.env.VITE_API_BASE_URL}/attendance/${endpoint}`, {
+        ...payload,
+        ...(temporaryLeave ? { leaveReason: leaveReason.trim() } : {})
+      }, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      fetchTodayAttendance();
+      setAttendanceAction(null);
+      await fetchTodayAttendance();
     } catch (error) {
-      alert(error.response?.data?.message || 'Error clocking out');
+      setAttendanceError(error.response?.data?.message || 'Could not update attendance. Please try again.');
+    } finally {
+      setLoadingAction(false);
     }
-    setLoadingAction(false);
   };
 
   const timingType = attendance?.timingType || user?.timingType || 'normal';
@@ -500,13 +513,15 @@ const Dashboard = () => {
                 {attendance === null ? (
                   <div style={{ color: '#94a3b8', fontSize: '0.9rem', padding: '10px' }}><div className="global-loader-container"><div className="global-spinner"></div><div>Loading duty schedule...</div></div></div>
                 ) : userShifts.map((shift, idx) => {
-                  const shiftRecord = attendance?.shifts?.find(s => s.shiftIndex === idx) || 
+                  const shiftRecord = attendance?.shifts?.findLast(s => s.shiftIndex === idx) ||
                     (idx === 0 && (!attendance?.shifts || attendance?.shifts?.length === 0) && attendance?.clockIn 
                       ? { clockIn: attendance.clockIn, clockOut: attendance.clockOut, photo: attendance.photo } 
                       : null);
                   
                   const isShiftClockedIn = shiftRecord && shiftRecord.clockIn && !shiftRecord.clockOut;
                   const hasShiftClockedOut = shiftRecord && shiftRecord.clockOut;
+                  const canTakeLeave = timingType === 'normal' && idx === 0;
+                  const isOnLeave = canTakeLeave && hasShiftClockedOut && Boolean(shiftRecord.leaveReason);
 
                   let hasShiftEnded = false;
                   let endNotice = '';
@@ -557,7 +572,7 @@ const Dashboard = () => {
                           )}
                           {hasShiftClockedOut && (
                             <span className="shift-duty-pill completed">
-                              &bull; Completed
+                              &bull; {isOnLeave ? 'On Temporary Leave' : 'Completed'}
                             </span>
                           )}
                           {!isShiftClockedIn && !hasShiftClockedOut && hasShiftEnded && (
@@ -582,6 +597,7 @@ const Dashboard = () => {
                             Clocked out at {new Date(shiftRecord.clockOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         )}
+                        {isOnLeave && <p className="shift-subtext">Leave reason: {shiftRecord.leaveReason}</p>}
                         {!isShiftClockedIn && !hasShiftClockedOut && lockNotice && (
                           <p className={`shift-subtext ${hasShiftEnded ? 'ended-msg' : 'lock-msg'}`}>
                             {lockNotice}
@@ -617,31 +633,41 @@ const Dashboard = () => {
                     </div>
 
                     <div className="shift-action-btn-wrap">
-                      {!isShiftClockedIn && !hasShiftClockedOut && (
+                      {!isShiftClockedIn && (!hasShiftClockedOut || isOnLeave) && (
                         <button 
                           type="button"
-                          onClick={() => handleClockInClick(idx, shiftLabel)} 
+                          onClick={() => handleClockInClick(idx, shiftLabel, isOnLeave)} 
                           disabled={loadingAction || !canClockIn} 
                           className="btn-clock-in"
                           title="Click to take live photo and Clock In"
                         >
                           <CameraIcon size={14} />
-                          <span>Clock In</span>
+                          <span>{isOnLeave ? 'Clock In Again' : 'Clock In'}</span>
                         </button>
                       )}
                       
                       {isShiftClockedIn && (
                         <button 
                           type="button"
-                          onClick={() => handleClockOut(idx)} 
+                          onClick={() => handleClockOut(idx, shiftRecord.clockIn, shiftLabel)}
                           disabled={loadingAction} 
                           className="btn-clock-out"
                         >
                           <span>Clock Out</span>
                         </button>
                       )}
+                      {isShiftClockedIn && canTakeLeave && (
+                        <button
+                          type="button"
+                          onClick={() => handleClockOut(idx, shiftRecord.clockIn, shiftLabel, true)}
+                          disabled={loadingAction}
+                          className="btn-clock-out"
+                        >
+                          Take Temporary Leave
+                        </button>
+                      )}
 
-                      {hasShiftClockedOut && (
+                      {hasShiftClockedOut && !isOnLeave && (
                         <div className="btn-completed-badge">
                           <CheckCircleIcon size={14} />
                           <span>Marked</span>
@@ -682,7 +708,11 @@ const Dashboard = () => {
                         <span className="dash-task-title">{task.title}</span>
                         <div className="dash-task-meta">
                           {task.category && <span className="dash-task-tag">#{task.category}</span>}
-                          {task.priority && <span className={`dash-task-tag priority-${task.priority.toLowerCase()}`}>{task.priority}</span>}
+                          {task.priority === 'Urgent' ? (
+                            <span className="task-priority-badge priority-urgent">Urgent Priority</span>
+                          ) : task.priority && (
+                            <span className={`dash-task-tag priority-${task.priority.toLowerCase()}`}>{task.priority}</span>
+                          )}
                           {task.checklistItems?.length > 0 && (
                             <span className="dash-task-tag">
                               ✓ {task.checklistItems.filter(i => i.isCompleted).length}/{task.checklistItems.length}
@@ -826,6 +856,42 @@ const Dashboard = () => {
           )}
         </div>
       </div>
+    )}
+
+    {attendanceAction && (
+      <Modal
+        isOpen
+        title={attendanceAction.label}
+        onClose={() => { if (!loadingAction) setAttendanceAction(null); }}
+      >
+        <form onSubmit={confirmAttendanceAction}>
+          <p>Confirm {attendanceAction.label.toLowerCase()} for {attendanceAction.shiftLabel}.</p>
+          {attendanceAction.temporaryLeave && (
+            <label className="attendance-leave-reason">
+              Leave reason
+              <textarea
+                value={leaveReason}
+                onChange={event => setLeaveReason(event.target.value)}
+                maxLength={500}
+                rows={3}
+                required
+                disabled={loadingAction}
+              />
+            </label>
+          )}
+          {attendanceError && <p role="alert">{attendanceError}</p>}
+          <div className="modal-footer">
+            <button type="button" className="btn-clock-out" onClick={() => setAttendanceAction(null)} disabled={loadingAction}>Cancel</button>
+            <button
+              type="submit"
+              className="btn-clock-in"
+              disabled={loadingAction || (attendanceAction.temporaryLeave && !leaveReason.trim())}
+            >
+              {loadingAction ? 'Saving?' : 'Confirm'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     )}
 
     {/* Live Photo Verification Camera Modal */}

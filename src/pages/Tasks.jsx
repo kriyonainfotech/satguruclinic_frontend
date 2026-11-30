@@ -844,7 +844,8 @@ const Tasks = ({ isEmbedded }) => {
   const prioritySelectOptions = [
     { value: 'Low', label: 'Low' },
     { value: 'Medium', label: 'Medium' },
-    { value: 'High', label: 'High' }
+    { value: 'High', label: 'High' },
+    { value: 'Urgent', label: 'Urgent' }
   ];
 
   // Custom list ho to dropdown me seedha wahi log (backend ne pehle hi filter kar diye)
@@ -1897,11 +1898,7 @@ const Tasks = ({ isEmbedded }) => {
                   <CustomSelect
                     value={priority}
                     onChange={setPriority}
-                    options={[
-                      { value: 'Low', label: 'Low' },
-                      { value: 'Medium', label: 'Medium' },
-                      { value: 'High', label: 'High' }
-                    ]}
+                    options={prioritySelectOptions}
                   />
                 </div>
               </div>

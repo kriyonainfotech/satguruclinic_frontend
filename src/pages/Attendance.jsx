@@ -68,6 +68,26 @@ const getStatusFromTimes = (inTime, outTime, timings) => {
   return 'short-time';
 };
 
+const TemporaryLeaveHistory = ({ shifts, onPreviewPhoto }) => (
+  shifts?.map((shift, index) => {
+    if (!shift.leaveReason || !shift.clockOut) return null;
+    const returnSession = shifts.slice(index + 1).find(session => session.shiftIndex === shift.shiftIndex);
+    return (
+      <div className="timing-expected" key={shift._id || index}>
+        <div>Temporary leave at {moment(shift.clockOut).format('hh:mm A')} — {shift.leaveReason}</div>
+        {returnSession?.clockIn && (
+          <div>
+            Returned at {moment(returnSession.clockIn).format('hh:mm A')}{' '}
+            {returnSession.photo && (
+              <button type="button" onClick={() => onPreviewPhoto(returnSession.photo)}>View return photo</button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  })
+);
+
 const Attendance = () => {
   const user = JSON.parse(localStorage.getItem('user') || '{}');
   // Edit / photo / team view permissions Website Settings > Roles & Permissions se (backend bhi check karta hai)
@@ -607,6 +627,7 @@ const Attendance = () => {
                                 Expected: {formatScheduleText(record.user?.timings)}
                               </div>
                             )}
+                            <TemporaryLeaveHistory shifts={record.shifts} onPreviewPhoto={setPreviewPhoto} />
                           </div>
                         )}
                       </td>
@@ -772,6 +793,8 @@ const Attendance = () => {
                       </div>
                     )}
                   </div>
+
+                  <TemporaryLeaveHistory shifts={record.shifts} onPreviewPhoto={setPreviewPhoto} />
 
                   {/* Card Footer: Quick Status Buttons + Edit Modal */}
                   {canEdit && (
