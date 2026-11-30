@@ -74,10 +74,10 @@ const TemporaryLeaveHistory = ({ shifts, onPreviewPhoto }) => (
     const returnSession = shifts.slice(index + 1).find(session => session.shiftIndex === shift.shiftIndex);
     return (
       <div className="timing-expected" key={shift._id || index}>
-        <div>Temporary leave at {moment(shift.clockOut).format('hh:mm A')} — {shift.leaveReason}</div>
+        <div>{shift.temporaryLeave === false ? 'Clocked out' : 'Temporary leave'} at {moment(shift.clockOut).utcOffset(330).format('hh:mm A')} — {shift.leaveReason}</div>
         {returnSession?.clockIn && (
           <div>
-            Returned at {moment(returnSession.clockIn).format('hh:mm A')}{' '}
+            Returned at {moment(returnSession.clockIn).utcOffset(330).format('hh:mm A')}{' '}
             {returnSession.photo && (
               <button type="button" onClick={() => onPreviewPhoto(returnSession.photo)}>View return photo</button>
             )}
@@ -195,8 +195,8 @@ const Attendance = () => {
 
   const openEditModal = (record) => {
     setEditingRecord(record);
-    const inTime = record.clockIn ? moment(record.clockIn).format('HH:mm') : '';
-    const outTime = record.clockOut ? moment(record.clockOut).format('HH:mm') : '';
+    const inTime = record.clockIn ? moment(record.clockIn).utcOffset(330).format('HH:mm') : '';
+    const outTime = record.clockOut ? moment(record.clockOut).utcOffset(330).format('HH:mm') : '';
     setEditClockIn(inTime);
     setEditClockOut(outTime);
     // Time hai par status leave/none hai to time ke hisaab se status dikhao
@@ -576,13 +576,13 @@ const Attendance = () => {
                                     <div>
                                       <span className="timing-tag in">IN: </span>
                                       <span className="timing-val">
-                                        {shiftRec?.clockIn ? moment(shiftRec.clockIn).format('hh:mm A') : '--:--'}
+                                        {shiftRec?.clockIn ? moment(shiftRec.clockIn).utcOffset(330).format('hh:mm A') : '--:--'}
                                       </span>
                                     </div>
                                     <div>
                                       <span className="timing-tag out">OUT: </span>
                                       <span className="timing-val">
-                                        {shiftRec?.clockOut ? moment(shiftRec.clockOut).format('hh:mm A') : '--:--'}
+                                        {shiftRec?.clockOut ? moment(shiftRec.clockOut).utcOffset(330).format('hh:mm A') : '--:--'}
                                       </span>
                                     </div>
                                   </div>
@@ -605,11 +605,11 @@ const Attendance = () => {
                             <div className="timing-row">
                               <div>
                                 <span className="timing-tag in">IN: </span>
-                                <span className="timing-val">{record.clockIn ? moment(record.clockIn).format('hh:mm A') : '--:--'}</span>
+                                <span className="timing-val">{record.clockIn ? moment(record.clockIn).utcOffset(330).format('hh:mm A') : '--:--'}</span>
                               </div>
                               <div>
                                 <span className="timing-tag out">OUT: </span>
-                                <span className="timing-val">{record.clockOut ? moment(record.clockOut).format('hh:mm A') : '--:--'}</span>
+                                <span className="timing-val">{record.clockOut ? moment(record.clockOut).utcOffset(330).format('hh:mm A') : '--:--'}</span>
                               </div>
                             </div>
                             {record.photo && (
@@ -755,13 +755,13 @@ const Attendance = () => {
                                 <div>
                                   <span className="timing-tag in">IN: </span>
                                   <span className="timing-val">
-                                    {shiftRec?.clockIn ? moment(shiftRec.clockIn).format('hh:mm A') : '--:--'}
+                                    {shiftRec?.clockIn ? moment(shiftRec.clockIn).utcOffset(330).format('hh:mm A') : '--:--'}
                                   </span>
                                 </div>
                                 <div>
                                   <span className="timing-tag out">OUT: </span>
                                   <span className="timing-val">
-                                    {shiftRec?.clockOut ? moment(shiftRec.clockOut).format('hh:mm A') : '--:--'}
+                                    {shiftRec?.clockOut ? moment(shiftRec.clockOut).utcOffset(330).format('hh:mm A') : '--:--'}
                                   </span>
                                 </div>
                               </div>
@@ -784,11 +784,11 @@ const Attendance = () => {
                       <div className="timing-row">
                         <div>
                           <span className="timing-tag in">IN: </span>
-                          <span className="timing-val">{record.clockIn ? moment(record.clockIn).format('hh:mm A') : '--:--'}</span>
+                          <span className="timing-val">{record.clockIn ? moment(record.clockIn).utcOffset(330).format('hh:mm A') : '--:--'}</span>
                         </div>
                         <div>
                           <span className="timing-tag out">OUT: </span>
-                          <span className="timing-val">{record.clockOut ? moment(record.clockOut).format('hh:mm A') : '--:--'}</span>
+                          <span className="timing-val">{record.clockOut ? moment(record.clockOut).utcOffset(330).format('hh:mm A') : '--:--'}</span>
                         </div>
                       </div>
                     )}

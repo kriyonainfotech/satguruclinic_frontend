@@ -184,6 +184,7 @@ const Dashboard = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
       setAttendance(res.data);
+      return res.data;
     } catch (error) {
       console.error('Error fetching today attendance', error);
     }
@@ -200,9 +201,8 @@ const Dashboard = () => {
     setAttendanceAction(action);
   };
 
-  const handleClockInClick = (shiftIndex, shiftLabel, isReturning, needsLeaveReason) => {
-    const useCamera = isMobileDevice();
-    if (useCamera && !needsLeaveReason) {
+  const handleClockInClick = (shiftIndex, shiftLabel, isReturning) => {
+    if (isMobileDevice()) {
       setCameraModal({ isOpen: true, shiftIndex, shiftName: shiftLabel });
       return;
     }
@@ -210,8 +210,6 @@ const Dashboard = () => {
       endpoint: 'clock-in',
       label: isReturning ? 'Clock In Again' : 'Clock In',
       shiftLabel,
-      needsLeaveReason,
-      useCamera,
       payload: { shiftIndex, isMobile: false }
     });
   };
@@ -225,13 +223,12 @@ const Dashboard = () => {
       await axios.post(`${import.meta.env.VITE_API_BASE_URL}/attendance/clock-in`, {
         shiftIndex: cameraModal.shiftIndex,
         photo,
-        leaveReason: cameraModal.leaveReason,
         isMobile: true
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setCameraModal({ isOpen: false, shiftIndex: 0, shiftName: '' });
-      await fetchTodayAttendance();
+      await Promise.all([fetchTodayAttendance(), fetchWalletData()]);
     } catch (error) {
       alert(error.response?.data?.message || 'Error clocking in');
     } finally {
@@ -240,31 +237,24 @@ const Dashboard = () => {
     }
   };
 
-  const handleClockOut = (shiftIndex, clockIn, shiftLabel, temporaryLeave = false) => {
+  const handleClockOut = async (shiftIndex, clockIn, shiftLabel, isFullDayMember, temporaryLeave = false) => {
+    setLoadingAction(true);
+    const latestAttendance = isFullDayMember ? await fetchTodayAttendance() : null;
+    setLoadingAction(false);
     openAttendanceAction({
       endpoint: 'clock-out',
       label: temporaryLeave ? 'Take Temporary Leave' : 'Clock Out',
       shiftLabel,
-      needsLeaveReason: temporaryLeave,
-      payload: { shiftIndex, clockIn }
+      needsLeaveReason: isFullDayMember && Boolean(latestAttendance?.clockOutReasonRequired),
+      payload: { shiftIndex, clockIn, ...(isFullDayMember ? { temporaryLeave } : {}) }
     });
   };
 
   const confirmAttendanceAction = async (event) => {
     event.preventDefault();
     if (loadingAction || !attendanceAction) return;
-    const { endpoint, payload, needsLeaveReason, useCamera, shiftLabel } = attendanceAction;
+    const { endpoint, payload, needsLeaveReason } = attendanceAction;
     if (needsLeaveReason && !leaveReason.trim()) return;
-    if (useCamera) {
-      setCameraModal({
-        isOpen: true,
-        shiftIndex: payload.shiftIndex,
-        shiftName: shiftLabel,
-        leaveReason: leaveReason.trim()
-      });
-      setAttendanceAction(null);
-      return;
-    }
     setAttendanceError('');
     setLoadingAction(true);
     try {
@@ -276,8 +266,11 @@ const Dashboard = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
       setAttendanceAction(null);
-      await fetchTodayAttendance();
+      await Promise.all([fetchTodayAttendance(), fetchWalletData()]);
     } catch (error) {
+      if (error.response?.data?.clockOutReasonRequired) {
+        setAttendanceAction({ ...attendanceAction, needsLeaveReason: true });
+      }
       setAttendanceError(error.response?.data?.message || 'Could not update attendance. Please try again.');
     } finally {
       setLoadingAction(false);
@@ -527,15 +520,17 @@ const Dashboard = () => {
                 {attendance === null ? (
                   <div style={{ color: '#94a3b8', fontSize: '0.9rem', padding: '10px' }}><div className="global-loader-container"><div className="global-spinner"></div><div>Loading duty schedule...</div></div></div>
                 ) : userShifts.map((shift, idx) => {
-                  const shiftRecord = attendance?.shifts?.findLast(s => s.shiftIndex === idx) ||
-                    (idx === 0 && (!attendance?.shifts || attendance?.shifts?.length === 0) && attendance?.clockIn 
-                      ? { clockIn: attendance.clockIn, clockOut: attendance.clockOut, photo: attendance.photo } 
-                      : null);
+                  const sessions = (attendance?.shifts || []).filter(s => s.shiftIndex === idx && s.clockIn);
+                  if (idx === 0 && !attendance?.shifts?.length && attendance?.clockIn) {
+                    sessions.push({ clockIn: attendance.clockIn, clockOut: attendance.clockOut, photo: attendance.photo });
+                  }
+                  const shiftRecord = sessions.at(-1);
                   
                   const isShiftClockedIn = shiftRecord && shiftRecord.clockIn && !shiftRecord.clockOut;
                   const hasShiftClockedOut = shiftRecord && shiftRecord.clockOut;
                   const canTakeLeave = timingType === 'normal' && idx === 0;
-                  const isOnLeave = canTakeLeave && hasShiftClockedOut && Boolean(shiftRecord.leaveReason);
+                  const isOnLeave = canTakeLeave && hasShiftClockedOut &&
+                    (shiftRecord.temporaryLeave ?? Boolean(shiftRecord.leaveReason));
                   const canClockInAgain = canTakeLeave && hasShiftClockedOut;
 
                   let hasShiftEnded = false;
@@ -602,17 +597,6 @@ const Dashboard = () => {
                           )}
                         </div>
 
-                        {isShiftClockedIn && (
-                          <p className="shift-subtext in-time">
-                            Clocked in at {new Date(shiftRecord.clockIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </p>
-                        )}
-                        {hasShiftClockedOut && (
-                          <p className="shift-subtext out-time">
-                            Clocked out at {new Date(shiftRecord.clockOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </p>
-                        )}
-                        {isOnLeave && <p className="shift-subtext">Leave reason: {shiftRecord.leaveReason}</p>}
                         {!isShiftClockedIn && !hasShiftClockedOut && lockNotice && (
                           <p className={`shift-subtext ${hasShiftEnded ? 'ended-msg' : 'lock-msg'}`}>
                             {lockNotice}
@@ -651,7 +635,7 @@ const Dashboard = () => {
                       {!isShiftClockedIn && (!hasShiftClockedOut || canClockInAgain) && (
                         <button 
                           type="button"
-                          onClick={() => handleClockInClick(idx, shiftLabel, canClockInAgain, canClockInAgain && !isOnLeave)} 
+                          onClick={() => handleClockInClick(idx, shiftLabel, canClockInAgain)}
                           disabled={loadingAction || !canClockIn} 
                           className="btn-clock-in"
                           title="Click to take live photo and Clock In"
@@ -664,7 +648,7 @@ const Dashboard = () => {
                       {isShiftClockedIn && (
                         <button 
                           type="button"
-                          onClick={() => handleClockOut(idx, shiftRecord.clockIn, shiftLabel)}
+                          onClick={() => handleClockOut(idx, shiftRecord.clockIn, shiftLabel, canTakeLeave)}
                           disabled={loadingAction} 
                           className="btn-clock-out"
                         >
@@ -674,7 +658,7 @@ const Dashboard = () => {
                       {isShiftClockedIn && canTakeLeave && (
                         <button
                           type="button"
-                          onClick={() => handleClockOut(idx, shiftRecord.clockIn, shiftLabel, true)}
+                          onClick={() => handleClockOut(idx, shiftRecord.clockIn, shiftLabel, true, true)}
                           disabled={loadingAction}
                           className="btn-clock-out"
                         >
@@ -689,6 +673,19 @@ const Dashboard = () => {
                         </div>
                       )}
                     </div>
+                    {sessions.length > 0 && (
+                      <ol className="shift-session-history" aria-label={`${shiftLabel} clock-in and clock-out history`}>
+                        {sessions.map((session) => (
+                          <li key={session._id || session.clockIn}>
+                            <div className="shift-session-times">
+                              <span>Clock In <strong>{moment(session.clockIn).utcOffset(330).format('hh:mm A')}</strong></span>
+                              <span>Clock Out <strong>{session.clockOut ? moment(session.clockOut).utcOffset(330).format('hh:mm A') : 'On Duty'}</strong></span>
+                            </div>
+                            {session.leaveReason && <p className="shift-subtext">Clock-out reason: {session.leaveReason}</p>}
+                          </li>
+                        ))}
+                      </ol>
+                    )}
                   </div>
                 );
               })}
@@ -883,7 +880,7 @@ const Dashboard = () => {
           <p>Confirm {attendanceAction.label.toLowerCase()} for {attendanceAction.shiftLabel}.</p>
           {attendanceAction.needsLeaveReason && (
             <label className="attendance-leave-reason">
-              Leave reason
+              Clock-out reason
               <textarea
                 value={leaveReason}
                 onChange={event => setLeaveReason(event.target.value)}
@@ -902,7 +899,7 @@ const Dashboard = () => {
               className="btn-clock-in"
               disabled={loadingAction || (attendanceAction.needsLeaveReason && !leaveReason.trim())}
             >
-              {loadingAction ? 'Saving?' : attendanceAction.useCamera ? 'Continue to Camera' : 'Confirm'}
+              {loadingAction ? 'Saving?' : 'Confirm'}
             </button>
           </div>
         </form>
