@@ -200,8 +200,9 @@ const Dashboard = () => {
     setAttendanceAction(action);
   };
 
-  const handleClockInClick = (shiftIndex, shiftLabel, isReturning) => {
-    if (isMobileDevice()) {
+  const handleClockInClick = (shiftIndex, shiftLabel, isReturning, needsLeaveReason) => {
+    const useCamera = isMobileDevice();
+    if (useCamera && !needsLeaveReason) {
       setCameraModal({ isOpen: true, shiftIndex, shiftName: shiftLabel });
       return;
     }
@@ -209,6 +210,8 @@ const Dashboard = () => {
       endpoint: 'clock-in',
       label: isReturning ? 'Clock In Again' : 'Clock In',
       shiftLabel,
+      needsLeaveReason,
+      useCamera,
       payload: { shiftIndex, isMobile: false }
     });
   };
@@ -222,6 +225,7 @@ const Dashboard = () => {
       await axios.post(`${import.meta.env.VITE_API_BASE_URL}/attendance/clock-in`, {
         shiftIndex: cameraModal.shiftIndex,
         photo,
+        leaveReason: cameraModal.leaveReason,
         isMobile: true
       }, {
         headers: { Authorization: `Bearer ${token}` }
@@ -241,7 +245,7 @@ const Dashboard = () => {
       endpoint: 'clock-out',
       label: temporaryLeave ? 'Take Temporary Leave' : 'Clock Out',
       shiftLabel,
-      temporaryLeave,
+      needsLeaveReason: temporaryLeave,
       payload: { shiftIndex, clockIn }
     });
   };
@@ -249,15 +253,25 @@ const Dashboard = () => {
   const confirmAttendanceAction = async (event) => {
     event.preventDefault();
     if (loadingAction || !attendanceAction) return;
-    const { endpoint, payload, temporaryLeave } = attendanceAction;
-    if (temporaryLeave && !leaveReason.trim()) return;
+    const { endpoint, payload, needsLeaveReason, useCamera, shiftLabel } = attendanceAction;
+    if (needsLeaveReason && !leaveReason.trim()) return;
+    if (useCamera) {
+      setCameraModal({
+        isOpen: true,
+        shiftIndex: payload.shiftIndex,
+        shiftName: shiftLabel,
+        leaveReason: leaveReason.trim()
+      });
+      setAttendanceAction(null);
+      return;
+    }
     setAttendanceError('');
     setLoadingAction(true);
     try {
       const token = localStorage.getItem('token');
       await axios.post(`${import.meta.env.VITE_API_BASE_URL}/attendance/${endpoint}`, {
         ...payload,
-        ...(temporaryLeave ? { leaveReason: leaveReason.trim() } : {})
+        ...(needsLeaveReason ? { leaveReason: leaveReason.trim() } : {})
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -522,6 +536,7 @@ const Dashboard = () => {
                   const hasShiftClockedOut = shiftRecord && shiftRecord.clockOut;
                   const canTakeLeave = timingType === 'normal' && idx === 0;
                   const isOnLeave = canTakeLeave && hasShiftClockedOut && Boolean(shiftRecord.leaveReason);
+                  const canClockInAgain = canTakeLeave && hasShiftClockedOut;
 
                   let hasShiftEnded = false;
                   let endNotice = '';
@@ -633,16 +648,16 @@ const Dashboard = () => {
                     </div>
 
                     <div className="shift-action-btn-wrap">
-                      {!isShiftClockedIn && (!hasShiftClockedOut || isOnLeave) && (
+                      {!isShiftClockedIn && (!hasShiftClockedOut || canClockInAgain) && (
                         <button 
                           type="button"
-                          onClick={() => handleClockInClick(idx, shiftLabel, isOnLeave)} 
+                          onClick={() => handleClockInClick(idx, shiftLabel, canClockInAgain, canClockInAgain && !isOnLeave)} 
                           disabled={loadingAction || !canClockIn} 
                           className="btn-clock-in"
                           title="Click to take live photo and Clock In"
                         >
                           <CameraIcon size={14} />
-                          <span>{isOnLeave ? 'Clock In Again' : 'Clock In'}</span>
+                          <span>{canClockInAgain ? 'Clock In Again' : 'Clock In'}</span>
                         </button>
                       )}
                       
@@ -667,7 +682,7 @@ const Dashboard = () => {
                         </button>
                       )}
 
-                      {hasShiftClockedOut && !isOnLeave && (
+                      {hasShiftClockedOut && !canClockInAgain && (
                         <div className="btn-completed-badge">
                           <CheckCircleIcon size={14} />
                           <span>Marked</span>
@@ -866,7 +881,7 @@ const Dashboard = () => {
       >
         <form onSubmit={confirmAttendanceAction}>
           <p>Confirm {attendanceAction.label.toLowerCase()} for {attendanceAction.shiftLabel}.</p>
-          {attendanceAction.temporaryLeave && (
+          {attendanceAction.needsLeaveReason && (
             <label className="attendance-leave-reason">
               Leave reason
               <textarea
@@ -885,9 +900,9 @@ const Dashboard = () => {
             <button
               type="submit"
               className="btn-clock-in"
-              disabled={loadingAction || (attendanceAction.temporaryLeave && !leaveReason.trim())}
+              disabled={loadingAction || (attendanceAction.needsLeaveReason && !leaveReason.trim())}
             >
-              {loadingAction ? 'Saving?' : 'Confirm'}
+              {loadingAction ? 'Saving?' : attendanceAction.useCamera ? 'Continue to Camera' : 'Confirm'}
             </button>
           </div>
         </form>

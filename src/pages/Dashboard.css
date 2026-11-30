@@ -1162,7 +1162,7 @@
    Text (title/time/pill) apni jagah wrap hoga, button screen ke bahar nahi jayega */
 @media (max-width: 1024px) {
   .shift-card {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     padding: 14px 16px;
@@ -1188,6 +1188,19 @@
     padding: 9px 16px;
     white-space: nowrap;
     justify-content: center;
+  }
+}
+
+@media (max-width: 768px) {
+  .shift-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .shift-action-btn-wrap > button {
+    flex: 1 1 auto;
+    min-height: 44px;
+    white-space: normal;
   }
 }
 
