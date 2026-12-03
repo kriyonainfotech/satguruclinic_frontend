@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import Modal from '../components/Modal';
@@ -178,6 +179,12 @@ const Services = () => {
                     />
                 </div>
 
+                <ExcelExportButton filename="clinic-services" rows={filteredServices} columns={[
+                  ["Service", service => service.name],
+                  ["Price", service => service.price],
+                  ["Discount %", service => service.discountPercent || 0],
+                  ["Final price", service => service.finalPrice ?? service.price],
+                ]} />
                 {perm('add') && (
                     <button
                         type="button"

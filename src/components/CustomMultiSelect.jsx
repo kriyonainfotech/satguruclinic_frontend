@@ -4,6 +4,7 @@ import { SearchIcon, XIcon } from './Icons';
 import './CustomMultiSelect.css';
 
 const CustomMultiSelect = ({
+  id,
   options = [], // [{ value, label, price, category }]
   values = [], // array of selected values
   onChange, // (newValues) => void
@@ -207,6 +208,7 @@ const CustomMultiSelect = ({
     <div className={`custom-multi-select-wrapper ${className}`} style={style}>
       <button
         type="button"
+        id={id}
         ref={triggerRef}
         className={`custom-multi-select-trigger ${open ? 'open' : ''} ${disabled ? 'disabled' : ''} ${selectedCount > 0 ? 'has-value' : ''}`}
         onClick={handleToggle}

@@ -192,12 +192,15 @@ export const PERMISSION_MODULES = [
     ]
   },
   {
-    key: 'checklist-templates', label: 'Checklist Templates', path: '/checklist-templates', icon: CheckSquareIcon, defaults: { admin: true, team: false },
+    key: 'checklist-templates', label: 'Checklist Templates', path: '/checklist-templates', icon: CheckSquareIcon, roles: ['admin', 'superadmin'], defaults: { admin: true, team: false },
     actions: [
       { key: 'create', label: 'Add Template', defaults: { admin: true, team: true } },
       { key: 'edit', label: 'Edit Template', defaults: { admin: true, team: true } },
       { key: 'delete', label: 'Delete Template', defaults: { admin: true, team: true } }
     ]
+  },
+  {
+    key: 'my-checklists', label: 'Assigned Checklists in Tasks', icon: CheckSquareIcon, roles: ['team'], defaults: { admin: false, team: true },
   },
   {
     key: 'complaints', label: 'Complaint Box', path: '/complaints', icon: MessageSquareIcon, defaults: { admin: true, team: true },

@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import CustomMultiSelect from '../components/CustomMultiSelect';
@@ -243,6 +244,11 @@ const Packages = () => {
                     />
                 </div>
 
+                <ExcelExportButton filename="clinic-packages" rows={filteredPackages} columns={[
+                  ["Package", entry => entry.name],
+                  ["Original price", entry => entry.originalPrice || entry.totalPrice],
+                  ["Final price", entry => entry.totalPrice],
+                ]} />
                 {perm('add') && (
                     <button
                         type="button"

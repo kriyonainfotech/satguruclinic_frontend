@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import FormInput from '../components/FormInput';
@@ -184,11 +185,20 @@ const AdminManagement = () => {
     <div>
       <div className="page-header" style={{ marginBottom: '16px' }}>
           <h2>Admin Management</h2>
+          <div className="excel-export-actions">
+            <ExcelExportButton filename="admin-directory" rows={admins} columns={[
+              ['Name', member => member.name],
+              ['Role', member => member.role],
+              ['Category', member => member.category],
+              ['Email', member => member.email],
+              ['Mobile', member => member.mobile],
+            ]} />
           {perm('create') && (
             <button onClick={openCreateModal} className="crm-btn crm-btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               + Create Admin
             </button>
           )}
+          </div>
         </div>
 
       {/* Desktop Table View */}

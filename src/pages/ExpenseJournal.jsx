@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { PlusIcon, TrashIcon, CalendarIcon, EditIcon } from '../components/Icons';
 import CustomSelect from '../components/CustomSelect';
@@ -433,6 +434,14 @@ export default function ExpenseJournal({ title = 'Home Expense', moduleKey = 'ho
                         <h3 className="payments-section-title">Expense Journal</h3>
                     </div>
                     <div className="payments-section-actions">
+                        <ExcelExportButton filename={moduleKey} rows={filteredExpenses} columns={[
+                          ["Date", expense => expense.date],
+                          ["Category / Member", expense => members.find(member => member.id === expense.memberId)?.name],
+                          ["Purpose", expense => expense.purpose],
+                          ["Amount", expense => expense.amount],
+                          ["Account", expense => expense.account],
+                          ["Added by", expense => expense.addedBy?.name],
+                        ]} />
                         {perm('expense-add') && (
                         <button
                             type="button"

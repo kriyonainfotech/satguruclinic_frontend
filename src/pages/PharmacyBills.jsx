@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
 import { createPortal } from 'react-dom';
@@ -570,6 +571,16 @@ const PharmacyBills = () => {
       <div className="pb-section">
         <div className="pb-section-head">
           <h3>All Bills</h3>
+          <ExcelExportButton filename="pharmacy-bills" rows={visibleBills} columns={[
+            ["Date", bill => bill.billDate],
+            ["Bill no.", bill => bill.billNumber],
+            ["Supplier", bill => bill.supplierName],
+            ["Due date", bill => bill.dueDate],
+            ["Total", bill => bill.totalAmount],
+            ["Paid", bill => bill.paidAmount],
+            ["Pending", bill => bill.pendingAmount],
+            ["Status", bill => bill.paymentStatus],
+          ]} />
         </div>
         <div className="pb-filters">
           <div className="pb-search">

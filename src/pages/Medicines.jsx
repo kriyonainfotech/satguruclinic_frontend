@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import CustomSelect from '../components/CustomSelect';
@@ -160,6 +161,12 @@ const Medicines = () => {
                         />
                     </div>
 
+                    <ExcelExportButton filename="medicine-catalog" rows={filteredMedicines} columns={[
+                      ["Medicine", medicine => medicine.name],
+                      ["Category", medicine => medicine.category],
+                      ["Default dosage", medicine => medicine.defaultDosage],
+                      ...(perm('price') ? [['Price', medicine => medicine.price]] : []),
+                    ]} />
                     {perm('add') && (
                         <button
                             type="button"

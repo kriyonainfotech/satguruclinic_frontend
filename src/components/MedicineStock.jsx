@@ -1,3 +1,4 @@
+import ExcelExportButton from './ExcelExportButton';
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { SearchIcon, PillIcon, EyeIcon, XIcon, PlusIcon, TrashIcon, InfoIcon } from './Icons';
@@ -342,6 +343,14 @@ const MedicineStock = () => {
         </div>
         <span className="ms2-toolbar-date">{periodSubtitle(period)}</span>
         <div className="ms2-toolbar-actions">
+          <ExcelExportButton filename="medicine-stock" rows={visibleRows} columns={[
+            ['Medicine', row => row.name],
+            ['Category', row => row.category],
+            ['Received', row => row.received],
+            ['Sold in selected period', row => stats.current.perMed[row.key] || 0],
+            ['In stock', row => row.inStock],
+            ['Status', row => STATUS_TEXT[stockStatus(row)]],
+          ]} />
           {canManual && (
             <button type="button" className="ms2-btn-primary" onClick={openManual}>
               <PlusIcon size={14} /> Manual Entry

@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import moment from 'moment';
@@ -337,11 +338,21 @@ const Leads = () => {
 
       <div className="page-header" style={{ marginBottom: '16px' }}>
         <h2>Leads</h2>
+        <div className="excel-export-actions">
+          <ExcelExportButton filename="leads" rows={filteredLeads} columns={[
+            ["Lead", lead => lead.fullName],
+            ["Mobile", lead => lead.mobile],
+            ["Source", lead => lead.source],
+            ["Status", lead => lead.status],
+            ["Assigned to", lead => lead.assignedTo?.name || lead.adminId?.name],
+            ["Created", lead => lead.createdAt?.slice(0, 10)],
+          ]} />
         {perm('create') && (
           <button onClick={openAddModal} className="crm-btn crm-btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             + Add Lead
           </button>
         )}
+        </div>
       </div>
 
       <div className="custom-metrics-grid">

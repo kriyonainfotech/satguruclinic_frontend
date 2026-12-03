@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
 import FormInput from '../components/FormInput';
@@ -25,6 +26,7 @@ import {
 } from '../components/Icons';
 import usePermissions from '../permissions/usePermissions';
 import './Tasks.css';
+import MyChecklists from './MyChecklists';
 
 const DEFAULT_CATEGORIES = [
   'General',
@@ -1096,11 +1098,24 @@ const Tasks = ({ isEmbedded }) => {
         )}
       </div>
 
+      {!isEmbedded && isTeam && activeTab === 'my' && can('my-checklists') && <MyChecklists />}
+
       {/* 2-Column Split Layout */}
       <div className="task-split-layout">
         {/* Left Main Column */}
         <div className="task-main-column">
           {/* Controls Card: Search + CustomSelect Filters */}
+          <div className="excel-export-actions">
+            <ExcelExportButton filename="tasks" rows={displayedTasks} disabled={loading} columns={[
+              ["Task", task => task.title],
+              ["Category", task => task.category],
+              ["Priority", task => task.priority],
+              ["Assigned to", task => task.assignedTo?.name],
+              ["Assigned by", task => task.assignedBy?.name],
+              ["Due", task => task.dueDate?.slice(0, 10)],
+              ["Status", task => task.status],
+            ]} />
+          </div>
           <div className="task-controls-card">
             {/* Search Input Row */}
             <div className="task-search-row">
@@ -1950,9 +1965,9 @@ const Tasks = ({ isEmbedded }) => {
                       onChange={setSelectedChecklist}
                       options={[
                         { value: '', label: 'Select Template' },
-                        ...checklistTemplates.map(t => ({
+                        ...checklistTemplates.filter(t => !t.frequency && t.taskVisible !== false).map(t => ({
                           value: t._id,
-                          label: t.name
+                          label: t.title
                         }))
                       ]}
                       searchable={true}
@@ -2202,7 +2217,7 @@ const Tasks = ({ isEmbedded }) => {
                   onChange={setSelectedChecklist}
                   options={[
                     { value: '', label: 'No Checklist' },
-                    ...checklistTemplates.map(t => ({ value: t._id, label: t.title }))
+                    ...checklistTemplates.filter(t => (!t.frequency && t.taskVisible !== false) || (isEditMode && t._id === selectedChecklist)).map(t => ({ value: t._id, label: t.title }))
                   ]}
                   disabled={isEditMode}
                 />

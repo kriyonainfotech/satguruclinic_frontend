@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import './CustomSelect.css';
 
-const CustomSelect = ({ value, onChange, options = [], placeholder = "Select...", disabled = false, style = {} }) => {
+const CustomSelect = ({ id, value, onChange, options = [], placeholder = "Select...", disabled = false, style = {} }) => {
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0, width: 0 });
   const triggerRef = useRef(null);
@@ -91,6 +91,7 @@ const CustomSelect = ({ value, onChange, options = [], placeholder = "Select..."
     <div className="custom-select-wrapper" style={{ ...style, position: "relative" }}>
       <button
         type="button"
+        id={id}
         ref={triggerRef}
         className={`custom-select-trigger ${open ? 'open' : ''} ${disabled ? 'disabled' : ''}`} style={{ backgroundColor: "#ffffff", color: "#1e293b", borderColor: "#cbd5e1" }}
         onClick={handleToggle}

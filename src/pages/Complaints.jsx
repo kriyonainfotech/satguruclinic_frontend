@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { PlusIcon, XIcon, TrashIcon, EditIcon, MessageSquareIcon, HeartPulseIcon, UsersIcon, AlertTriangleIcon } from '../components/Icons';
@@ -145,6 +146,12 @@ const Complaints = () => {
       </div>
 
       <div className="complaints-toolbar">
+        <ExcelExportButton filename="complaint-register" rows={visible} columns={[
+          ["Date", complaint => complaint.createdAt?.slice(0, 10)],
+          ["Category", complaint => complaint.category],
+          ["Title", complaint => complaint.title],
+          ["Status", complaint => complaint.status],
+        ]} />
         <div className="complaints-tabs">
           <button type="button" className={`complaints-tab ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
             All <span>{counts.all}</span>

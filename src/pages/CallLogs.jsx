@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import moment from 'moment';
@@ -360,6 +361,11 @@ const CallLogs = () => {
 
       {/* Filters Card */}
       <div className="call-filters-card">
+        <ExcelExportButton filename="followup-calls" rows={filteredLogs} columns={[
+          ["Date", log => moment(log.date).format("YYYY-MM-DD")],
+          ["Patient", log => log.patient?.fullName],
+          ["Status", log => log.status],
+        ]} />
         <div className="call-search-wrap">
           <SearchIcon size={16} className="call-search-icon" />
           <input 

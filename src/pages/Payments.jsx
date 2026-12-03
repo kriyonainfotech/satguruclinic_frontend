@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import axios from 'axios';
@@ -1815,6 +1816,16 @@ const [saleTotalAmount, setSaleTotalAmount] = useState(0);
               <h3 className="payments-section-title">Recent Invoices</h3>
             </div>
             <div className="payments-action-buttons">
+              {perm('reports') && (
+                <ExcelExportButton filename="sales-book" rows={filteredInvoices} columns={[
+                  ["Date", sale => sale.date],
+                  ["Client", sale => sale.client],
+                  ["Work", sale => sale.work],
+                  ["Total", sale => sale.total],
+                  ["Balance", sale => sale.balance],
+                  ["Status", sale => sale.status],
+                ]} />
+              )}
                {perm('reports') && (
               <button 
                 type="button"
@@ -2123,6 +2134,15 @@ const [saleTotalAmount, setSaleTotalAmount] = useState(0);
               <h3 className="payments-section-title">Collection History</h3>
             </div>
             <div className="payments-action-buttons">
+              {perm('reports') && (
+                <ExcelExportButton filename="collections" rows={displayedCollections} columns={[
+                  ["Date", row => row.date],
+                  ["Party", row => row.party],
+                  ["Category", row => row.category],
+                  ["Account", row => row.account],
+                  ["Amount", row => row.amount],
+                ]} />
+              )}
                {perm('reports') && (<>
               <button 
                 type="button"
@@ -2348,6 +2368,16 @@ const [saleTotalAmount, setSaleTotalAmount] = useState(0);
               <h3 className="payments-section-title">Expense Journal</h3>
             </div>
             <div className="payments-action-buttons">
+              {perm('reports') && (
+                <ExcelExportButton filename="finance-expenses" rows={displayedExpenses} columns={[
+                  ["Date", row => row.date],
+                  ["Purpose", row => row.party],
+                  ["Category", row => row.category],
+                  ["Account", row => row.account],
+                  ["Amount", row => row.amount],
+                  ["Source", row => row.source === "clinic-expense" ? "Clinic Expense" : row.pharmacyBill ? "Pharmacy Bills" : "Finance"],
+                ]} />
+              )}
                {perm('reports') && (
               <button 
                 type="button"

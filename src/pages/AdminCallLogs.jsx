@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import moment from 'moment';
@@ -359,6 +360,14 @@ const AdminCallLogs = () => {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
             <span>Refresh</span>
           </button>
+          {perm('export') && (
+            <ExcelExportButton filename="call-logs" rows={filteredLogs} columns={[
+              ["Date", log => moment(log.date).format("YYYY-MM-DD")],
+              ["Patient", log => log.patient?.fullName],
+              ["Team member", log => log.teamMember?.name],
+              ["Status", log => log.status],
+            ]} />
+          )}
           {perm('export') && (
             <button
               onClick={exportPDF}

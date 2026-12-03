@@ -30,6 +30,7 @@ export const formatDisplayDate = (isoString) => {
 };
 
 const CalendarPicker = ({
+  id,
   selectedDate = '', // 'YYYY-MM-DD'
   onChange,
   placeholder = 'Filter by Date',
@@ -316,15 +317,15 @@ const CalendarPicker = ({
 
           const isSelected = selectedDate === cellIso;
           const isToday = todayIso === cellIso;
-          const isPast = Boolean(effectiveMinDate && cellIso < effectiveMinDate);
+          const isDisabled = Boolean((effectiveMinDate && cellIso < effectiveMinDate) || (maxDate && cellIso > maxDate));
 
           return (
             <button
               type="button"
               key={dayNum}
-              disabled={isPast}
-              onClick={() => !isPast && handleSelectDay(dayNum)}
-              className={`calendar-day-cell ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''} ${isPast ? 'disabled' : ''}`}
+              disabled={isDisabled}
+              onClick={() => !isDisabled && handleSelectDay(dayNum)}
+              className={`calendar-day-cell ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''} ${isDisabled ? 'disabled' : ''}`}
             >
               {dayNum}
             </button>
@@ -353,7 +354,9 @@ const CalendarPicker = ({
     <div className={`calendar-picker-wrapper ${className}`} ref={containerRef}>
       <button
         type="button"
+        id={id}
         ref={triggerRef}
+        aria-expanded={isOpen}
         className={`calendar-trigger-btn ${selectedDate ? 'active' : ''}`} style={{ backgroundColor: "#ffffff", color: "#334155" }}
         onClick={handleToggle}
       >

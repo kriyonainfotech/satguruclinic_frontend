@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import moment from 'moment';
@@ -466,6 +467,20 @@ export default function DailyReport() {
                 </div>
 
                 <div className="daily-report-actions">
+                    <ExcelExportButton filename="daily-team-report" rows={filteredReports} columns={[
+                      ["Date", record => record.date],
+                      ["Employee", record => record.employeeName],
+                      ["Category", record => record.category],
+                      ...(canSeeSection('attendanceTiming') ? [
+                        ['Morning in', record => record.attendanceTiming?.morningInTime],
+                        ['Evening out', record => record.attendanceTiming?.eveningOutTime],
+                      ] : []),
+                      ...(canSeeSection('targetSales') ? [['Sales', record => Number(record.targetSales?.todaySales || 0)]] : []),
+                      ...(canSeeSection('callingLeads') ? [['Calls done', record => record.callingLeads?.totalCallingDone ?? record.callingLeads?.todayCalling ?? 0]] : []),
+                      ...(canSeeSection('taskManagement') ? [['Tasks done', record => record.taskManagement?.completedTasks || 0]] : []),
+                      ...(canSeeSection('patientDetails') ? [['Patients seen', record => record.patientDetails?.todayDonePatients || 0]] : []),
+                      ...(canSeeGoogleReviews ? [['Google reviews', record => record.callingLeads?.googleReviewsDone || 0]] : []),
+                    ]} />
                     {!isPrivileged && perm('submit') && (
                         <button
                             type="button"

@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import moment from 'moment';
@@ -546,6 +547,24 @@ const Payroll = () => {
           <div style={{ flex: 1 }}></div>
         )}
 
+        {perm('pdf') && (
+          <ExcelExportButton filename="payroll-summary" rows={filteredDetails} disabled={loading} columns={[
+            ["Month", () => currentMonth.format("YYYY-MM")],
+            ["Employee", record => record.user?.name],
+            ["Category", record => record.user?.category],
+            ["Full days", record => record.stats?.present],
+            ["Half days", record => record.stats?.halfDay],
+            ["Paid holidays", record => record.stats?.paidHolidays],
+            ["Leave days", record => record.stats?.leave],
+            ["Salary", record => record.salary],
+            ["Sunday extra", record => record.sundayExtraPay || 0],
+            ["Sales commission", record => record.salesSummary?.commissionAdded || 0],
+            ["Lead bonus", record => record.leadsSummary?.bonusAdded || 0],
+            ["Earned", record => record.earned],
+            ["Paid", record => record.paid],
+            ["Pending", record => record.pendingAmount],
+          ]} />
+        )}
         <div className="payroll-search-box">
           <SearchIcon size={15} className="payroll-search-icon" />
           <input 
@@ -848,6 +867,17 @@ const Payroll = () => {
             </div>
             
             <div className="payroll-drawer-top-banner">
+              {perm('pdf') && (
+                <ExcelExportButton filename={"attendance-" + currentMonth.format("YYYY-MM")} rows={getFullMonthLogs(selectedLogsForUser.records || [])} columns={[
+                  ["Date", log => log.date],
+                  ["Employee", () => selectedLogsForUser.user.name],
+                  ["Status", log => log.sundayFullDay ? "Sunday Full Day" : log.status],
+                  ["Clock in", log => log.clockIn ? moment(log.clockIn).utcOffset(330).format("HH:mm") : ""],
+                  ["Clock out", log => log.clockOut ? moment(log.clockOut).utcOffset(330).format("HH:mm") : ""],
+                  ["Sunday evening hours", log => log.sundayEveningHours || 0],
+                  ["Sunday extra pay", log => log.sundayEveningPay || 0],
+                ]} />
+              )}
               {perm('pdf') && (
               <button 
                 type="button"

@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
@@ -322,6 +323,14 @@ const Leaves = () => {
     <div className="holidays-events-container leaves-page">
       <div className="page-header" style={{ marginBottom: '16px' }}>
         <h2>Leave Management</h2>
+        <div className="excel-export-actions">
+          <ExcelExportButton filename="leave-requests" rows={canApprove ? filteredRequests : myLeaves} columns={[
+            ["Employee", leave => leave.user?.name],
+            ["Type", leave => leave.leaveType],
+            ["Leave period", leave => formatLeaveRange(leave, true)],
+            ["Duration", leave => formatLeaveDuration(leave)],
+            ["Status", leave => leave.status],
+          ]} />
         {perm('apply') && (
           <button
             type="button"
@@ -334,6 +343,7 @@ const Leaves = () => {
             <PlusIcon size={16} /> {isSuperadmin ? 'Add Leave' : 'Apply Leave'}
           </button>
         )}
+        </div>
       </div>
 
       <div className="leave-stats-row">

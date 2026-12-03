@@ -157,8 +157,11 @@ function App() {
         <Route path="/my-rules" element={
           isAuthenticated ? <RequireModule module="my-workspace"><Layout><MyWorkspace /></Layout></RequireModule> : <Navigate to="/login" />
         } />
+        <Route path="/my-checklists" element={
+          isAuthenticated ? <Navigate to="/tasks" replace /> : <Navigate to="/login" replace />
+        } />
         <Route path="/checklist-templates" element={
-          isAuthenticated ? <RequireModule module="checklist-templates"><Layout><ChecklistTemplates /></Layout></RequireModule> : <Navigate to="/login" />
+          !isAuthenticated ? <Navigate to="/login" /> : user.role === 'team' ? <Navigate to="/tasks" replace /> : <RequireModule module="checklist-templates"><Layout><ChecklistTemplates /></Layout></RequireModule>
         } />
         <Route path="/complaints" element={
           isAuthenticated ? <RequireModule module="complaints"><Layout><Complaints /></Layout></RequireModule> : <Navigate to="/login" />

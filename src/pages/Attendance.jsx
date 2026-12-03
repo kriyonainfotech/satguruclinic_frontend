@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import moment from 'moment';
@@ -263,6 +264,16 @@ const Attendance = () => {
       {/* Top Page Header */}
       <div className="page-header" style={{ marginBottom: '16px' }}>
         <h2>Attendance Management</h2>
+        <div className="excel-export-actions">
+          <ExcelExportButton filename="attendance" rows={attendanceData} disabled={loading} columns={[
+            ["Date", record => record.date],
+            ["Employee", record => record.user?.name],
+            ["Role", record => record.user?.role],
+            ["Status", record => record.status],
+            ["Shift punches", record => record.shifts?.filter(shift => shift.clockIn).map(shift => "Shift " + ((shift.shiftIndex ?? 0) + 1) + ": " + moment(shift.clockIn).utcOffset(330).format("HH:mm") + " - " + (shift.clockOut ? moment(shift.clockOut).utcOffset(330).format("HH:mm") : "Open")).join("; ")],
+            ["First in", record => record.clockIn ? moment(record.clockIn).utcOffset(330).format("HH:mm") : ""],
+            ["Last out", record => record.clockOut ? moment(record.clockOut).utcOffset(330).format("HH:mm") : ""],
+          ]} />
         <button 
           type="button"
           onClick={fetchAttendance}
@@ -286,6 +297,7 @@ const Attendance = () => {
           </svg>
           <span>{loading ? 'Syncing...' : 'Sync'}</span>
         </button>
+        </div>
       </div>
 
       {/* Role Tabs */}
