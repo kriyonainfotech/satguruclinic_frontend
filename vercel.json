@@ -1,8 +1,16 @@
 {
-  "rewrites": [
+  "routes": [
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "src": "^/(?:index\\.html|(?!assets(?:/|$)|api(?:/|$))[^.]*)$",
+      "methods": ["GET", "HEAD"],
+      "headers": { "Cache-Control": "no-cache" },
+      "continue": true
+    },
+    { "handle": "filesystem" },
+    {
+      "src": "^/(?!assets(?:/|$)|api(?:/|$))[^.]*$",
+      "methods": ["GET", "HEAD"],
+      "dest": "/index.html"
     }
   ]
 }
