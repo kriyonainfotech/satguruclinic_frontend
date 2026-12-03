@@ -28,7 +28,7 @@ import Leaves from './pages/Leaves';
 import Payments from './pages/Payments';
 import PaymentQR from './pages/PaymentQR';
 import ScheduleManagement from './pages/ScheduleManagement';
-import HomeExpense from './pages/HomeExpense';
+import ExpenseJournal from './pages/ExpenseJournal';
 import DailyReport from './pages/DailyReport';
 import Complaints from './pages/Complaints';
 import PharmacyBills from './pages/PharmacyBills';
@@ -190,8 +190,11 @@ function App() {
         <Route path="/daily-reports" element={
           isAuthenticated ? <RequireModule module="daily-reports"><Layout><DailyReport /></Layout></RequireModule> : <Navigate to="/login" />
         } />
+        <Route path="/superadmin/clinic-expense" element={
+          isAuthenticated ? <RequireModule module="clinic-expense"><Layout><ExpenseJournal key="clinic-expense" title="Clinic Expense" moduleKey="clinic-expense" endpoint="clinic-expenses" /></Layout></RequireModule> : <Navigate to="/login" />
+        } />
         <Route path="/superadmin/home-expense" element={
-          isAuthenticated ? <RequireModule module="home-expense"><Layout><HomeExpense /></Layout></RequireModule> : <Navigate to="/login" />
+          isAuthenticated ? <RequireModule module="home-expense"><Layout><ExpenseJournal key="home-expense" allowBrowserImport /></Layout></RequireModule> : <Navigate to="/login" />
         } />
         <Route path="/website-settings" element={
           isAuthenticated ? (user.role === 'superadmin' ? <Layout><WebsiteSettings /></Layout> : <Navigate to="/" replace />) : <Navigate to="/login" />

@@ -275,6 +275,15 @@ export const PERMISSION_MODULES = [
       { key: 'expense-add', label: 'Add Expense', defaults: { admin: true, team: true } },
       { key: 'expense-delete', label: 'Delete Expense', defaults: { admin: true, team: true } }
     ]
+  },
+  {
+    key: 'clinic-expense', label: 'Clinic Expense', path: '/superadmin/clinic-expense', icon: BanknoteIcon, defaults: { admin: false, team: false },
+    actions: [
+      { key: 'members', label: 'Add / Delete Categories', defaults: { admin: true, team: true } },
+      { key: 'expense-add', label: 'Add Expense', defaults: { admin: true, team: true } },
+      { key: 'expense-account', label: 'Edit Expense', defaults: { admin: true, team: true } },
+      { key: 'expense-delete', label: 'Delete Expense', defaults: { admin: true, team: true } }
+    ]
   }
 ];
 

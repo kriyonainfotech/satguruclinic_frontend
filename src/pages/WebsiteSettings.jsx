@@ -1,21 +1,27 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { 
-  PlusIcon, 
-  TrashIcon, 
-  EditIcon, 
-  CheckCircleIcon, 
-  XIcon, 
-  WalletIcon, 
-  UserIcon 
+import {
+  PlusIcon,
+  TrashIcon,
+  EditIcon,
+  CheckCircleIcon,
+  XIcon,
+  WalletIcon,
+  UserIcon
 } from '../components/Icons';
 import RolePermissionsCard from '../components/RolePermissionsCard';
 import TaskAssignCard from '../components/TaskAssignCard';
 import './WebsiteSettings.css';
 
+const incentivesUrl = import.meta.env.VITE_API_BASE_URL + '/settings/payroll-incentives';
+
 const WebsiteSettings = () => {
     const [adminCategories, setAdminCategories] = useState([]);
     const [teamCategories, setTeamCategories] = useState([]);
+    const [incentiveRates, setIncentiveRates] = useState({ salesPercent: '', leadAmount: '' });
+    const [incentivesLoaded, setIncentivesLoaded] = useState(false);
+    const [incentivesSaving, setIncentivesSaving] = useState(false);
+    const [incentiveError, setIncentiveError] = useState('');
     const [consultationFee, setConsultationFee] = useState(500);
     const [newAdminCat, setNewAdminCat] = useState('');
     const [newTeamCat, setNewTeamCat] = useState('');
@@ -37,6 +43,15 @@ const WebsiteSettings = () => {
 
     useEffect(() => {
         fetchSettings();
+        const headers = { Authorization: 'Bearer ' + localStorage.getItem('token') };
+        axios.get(incentivesUrl, { headers })
+            .then(({ data }) => {
+                setIncentiveRates(data);
+                setIncentivesLoaded(true);
+            })
+            .catch(error => setIncentiveError(error.response?.status === 404
+                ? 'Restart the backend to enable payroll incentive settings.'
+                : error.response?.data?.message || 'Could not load incentive rates.'));
     }, []);
 
     const fetchSettings = async () => {
@@ -50,6 +65,25 @@ const WebsiteSettings = () => {
             setConsultationFee(res.data.consultationFee !== undefined ? res.data.consultationFee : 500);
         } catch (err) {
             console.error('Error fetching settings', err);
+        }
+    };
+
+    const saveIncentiveRates = async (event) => {
+        event.preventDefault();
+        setIncentivesSaving(true);
+        setIncentiveError('');
+        try {
+            const headers = { Authorization: 'Bearer ' + localStorage.getItem('token') };
+            const { data } = await axios.put(incentivesUrl, {
+                salesPercent: Number(incentiveRates.salesPercent),
+                leadAmount: Number(incentiveRates.leadAmount),
+            }, { headers });
+            setIncentiveRates(data);
+            showToast('Payroll incentives saved');
+        } catch (error) {
+            setIncentiveError(error.response?.data?.message || 'Could not save incentive rates.');
+        } finally {
+            setIncentivesSaving(false);
         }
     };
 
@@ -142,11 +176,11 @@ const WebsiteSettings = () => {
                     </div>
                     <div>
                         <h2 className="settings-title">Website & Clinic Settings</h2>
-                        
+
                     </div>
                 </div>
             </div>
-            
+
             {/* Toast notification (upar right) */}
             {toast && (
                 <div className={`settings-toast settings-toast-${toast.type}`} role="status">
@@ -160,142 +194,171 @@ const WebsiteSettings = () => {
 
             {/* Settings Columns */}
             <div className="settings-grid">
-                {/* Clinic Configuration + Admin Categories upar-neeche, ek column me */}
-                <div className="settings-stack">
-                    {/* 1. Clinic Configuration */}
-                    <div className="settings-card">
-                        <div className="settings-card-header">
-                            <div className="settings-card-title-wrap">
-                                <div className="settings-card-icon">
-                                    <WalletIcon size={16} />
-                                </div>
-                                <h3 className="settings-card-title">Clinic Configuration</h3>
+                <form className="settings-card settings-incentive-card" onSubmit={saveIncentiveRates}>
+                    <div className="settings-card-header">
+                        <div className="settings-card-title-wrap">
+                            <div className="settings-card-icon"><WalletIcon size={18} /></div>
+                            <h3 className="settings-card-title">Payroll Incentives</h3>
+                        </div>
+                    </div>
+                    <div className="settings-incentive-fields">
+                        <div>
+                            <label className="settings-fee-label" htmlFor="sales-incentive">Sales Commission (%)</label>
+                            <div className="settings-fee-input-wrap">
+                                <input id="sales-incentive" className="settings-fee-input" type="number" min="0" max="100" step="0.01" required
+                                    disabled={!incentivesLoaded || incentivesSaving} value={incentiveRates.salesPercent}
+                                    onChange={event => setIncentiveRates({ ...incentiveRates, salesPercent: event.target.value })} />
                             </div>
                         </div>
-
-                        <div className="settings-fee-group">
-                            <label className="settings-fee-label">Default Consultation Fee (₹)</label>
-                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                <div className="settings-fee-input-wrap" style={{ flex: 1 }}>
-                                    <span className="settings-fee-prefix">₹</span>
-                                    <input 
-                                        type="number" 
-                                        value={consultationFee} 
-                                        onChange={(e) => setConsultationFee(e.target.value)} 
-                                        className="settings-fee-input"
-                                        placeholder="500"
-                                        min="0"
-                                    />
-                                </div>
-                                <button 
-                                    type="button"
-                                    onClick={() => updateCategories(adminCategories, teamCategories)}
-                                    className="settings-btn-save"
-                                >
-                                    Save Fee
-                                </button>
+                        <div>
+                            <label className="settings-fee-label" htmlFor="lead-incentive">Converted Lead Bonus (₹ per lead)</label>
+                            <div className="settings-fee-input-wrap">
+                                <input id="lead-incentive" className="settings-fee-input" type="number" min="0" step="1" required
+                                    disabled={!incentivesLoaded || incentivesSaving} value={incentiveRates.leadAmount}
+                                    onChange={event => setIncentiveRates({ ...incentiveRates, leadAmount: event.target.value })} />
                             </div>
-                           
+                        </div>
+                    </div>
+                    <div className="settings-incentive-footer">
+                        {incentiveError && <p role="alert">{incentiveError}</p>}
+                        <button type="submit" className="settings-btn-save" disabled={!incentivesLoaded || incentivesSaving}>
+                            {incentivesSaving ? 'Saving...' : 'Save Incentive Rates'}
+                        </button>
+                    </div>
+                </form>
+                {/* 1. Clinic Configuration */}
+                <div className="settings-card">
+                    <div className="settings-card-header">
+                        <div className="settings-card-title-wrap">
+                            <div className="settings-card-icon">
+                                <WalletIcon size={16} />
+                            </div>
+                            <h3 className="settings-card-title">Clinic Configuration</h3>
                         </div>
                     </div>
 
-                    {/* 2. Admin Categories */}
-                    <div className="settings-card">
-                        <div className="settings-card-header">
-                            <div className="settings-card-title-wrap">
-                                <div className="settings-card-icon">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
-                                    </svg>
-                                </div>
-                                <h3 className="settings-card-title">Admin Categories</h3>
+                    <div className="settings-fee-group">
+                        <label className="settings-fee-label">Default Consultation Fee (₹)</label>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                            <div className="settings-fee-input-wrap" style={{ flex: 1 }}>
+                                <span className="settings-fee-prefix">₹</span>
+                                <input
+                                    type="number"
+                                    value={consultationFee}
+                                    onChange={(e) => setConsultationFee(e.target.value)}
+                                    className="settings-fee-input"
+                                    placeholder="500"
+                                    min="0"
+                                />
                             </div>
-                            <span className="settings-card-count">{adminCategories.length}</span>
-                        </div>
-
-                        <div className="category-add-bar">
-                            <input 
-                                type="text" 
-                                className="category-add-input" 
-                                placeholder="Add new admin category..." 
-                                value={newAdminCat}
-                                onChange={e => setNewAdminCat(e.target.value)}
-                                onKeyDown={e => e.key === 'Enter' && addAdminCategory()}
-                            />
-                            <button 
+                            <button
                                 type="button"
-                                onClick={addAdminCategory} 
-                                className="category-add-btn"
-                                title="Add Category"
+                                onClick={() => updateCategories(adminCategories, teamCategories)}
+                                className="settings-btn-save"
                             >
-                                <PlusIcon size={16} />
+                                Save Fee
                             </button>
                         </div>
 
-                        <ul className="category-list">
-                            {adminCategories.length === 0 ? (
-                                <div className="category-empty-state">No admin categories configured.</div>
-                            ) : (
-                                adminCategories.map(cat => (
-                                    <li key={cat} className="category-item">
-                                        {editingAdminCat === cat ? (
-                                            <div className="category-edit-form">
-                                                <input 
-                                                    type="text" 
-                                                    className="category-edit-input"
-                                                    value={editAdminInput} 
-                                                    onChange={e => setEditAdminInput(e.target.value)} 
-                                                    onKeyDown={e => e.key === 'Enter' && saveAdminEdit(cat)}
-                                                    autoFocus
-                                                />
-                                                <button 
+                    </div>
+                </div>
+
+                {/* 2. Admin Categories */}
+                <div className="settings-card">
+                    <div className="settings-card-header">
+                        <div className="settings-card-title-wrap">
+                            <div className="settings-card-icon">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
+                                </svg>
+                            </div>
+                            <h3 className="settings-card-title">Admin Categories</h3>
+                        </div>
+                        <span className="settings-card-count">{adminCategories.length}</span>
+                    </div>
+
+                    <div className="category-add-bar">
+                        <input
+                            type="text"
+                            className="category-add-input"
+                            placeholder="Add new admin category..."
+                            value={newAdminCat}
+                            onChange={e => setNewAdminCat(e.target.value)}
+                            onKeyDown={e => e.key === 'Enter' && addAdminCategory()}
+                        />
+                        <button
+                            type="button"
+                            onClick={addAdminCategory}
+                            className="category-add-btn"
+                            title="Add Category"
+                        >
+                            <PlusIcon size={16} />
+                        </button>
+                    </div>
+
+                    <ul className="category-list">
+                        {adminCategories.length === 0 ? (
+                            <div className="category-empty-state">No admin categories configured.</div>
+                        ) : (
+                            adminCategories.map(cat => (
+                                <li key={cat} className="category-item">
+                                    {editingAdminCat === cat ? (
+                                        <div className="category-edit-form">
+                                            <input
+                                                type="text"
+                                                className="category-edit-input"
+                                                value={editAdminInput}
+                                                onChange={e => setEditAdminInput(e.target.value)}
+                                                onKeyDown={e => e.key === 'Enter' && saveAdminEdit(cat)}
+                                                autoFocus
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => saveAdminEdit(cat)}
+                                                className="category-edit-save"
+                                                title="Save"
+                                            >
+                                                <CheckCircleIcon size={16} />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditingAdminCat(null)}
+                                                className="category-edit-cancel"
+                                                title="Cancel"
+                                            >
+                                                <XIcon size={16} />
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <span className="category-item-name">
+                                                <span className="category-bullet"></span>
+                                                {cat}
+                                            </span>
+                                            <div className="category-actions">
+                                                <button
                                                     type="button"
-                                                    onClick={() => saveAdminEdit(cat)} 
-                                                    className="category-edit-save" 
-                                                    title="Save"
+                                                    onClick={() => { setEditingAdminCat(cat); setEditAdminInput(cat); }}
+                                                    className="category-action-btn category-btn-edit"
+                                                    title="Edit category"
                                                 >
-                                                    <CheckCircleIcon size={16} />
+                                                    <EditIcon size={15} />
                                                 </button>
-                                                <button 
+                                                <button
                                                     type="button"
-                                                    onClick={() => setEditingAdminCat(null)} 
-                                                    className="category-edit-cancel" 
-                                                    title="Cancel"
+                                                    onClick={() => removeAdminCategory(cat)}
+                                                    className="category-action-btn category-btn-delete"
+                                                    title="Remove category"
                                                 >
-                                                    <XIcon size={16} />
+                                                    <TrashIcon size={15} />
                                                 </button>
                                             </div>
-                                        ) : (
-                                            <>
-                                                <span className="category-item-name">
-                                                    <span className="category-bullet"></span>
-                                                    {cat}
-                                                </span>
-                                                <div className="category-actions">
-                                                    <button 
-                                                        type="button"
-                                                        onClick={() => { setEditingAdminCat(cat); setEditAdminInput(cat); }} 
-                                                        className="category-action-btn category-btn-edit" 
-                                                        title="Edit category"
-                                                    >
-                                                        <EditIcon size={15} />
-                                                    </button>
-                                                    <button 
-                                                        type="button"
-                                                        onClick={() => removeAdminCategory(cat)} 
-                                                        className="category-action-btn category-btn-delete" 
-                                                        title="Remove category"
-                                                    >
-                                                        <TrashIcon size={15} />
-                                                    </button>
-                                                </div>
-                                            </>
-                                        )}
-                                    </li>
-                                ))
-                            )}
-                        </ul>
-                    </div>
+                                        </>
+                                    )}
+                                </li>
+                            ))
+                        )}
+                    </ul>
                 </div>
 
                 {/* 3. Team Categories */}
@@ -311,17 +374,17 @@ const WebsiteSettings = () => {
                     </div>
 
                     <div className="category-add-bar">
-                        <input 
-                            type="text" 
-                            className="category-add-input" 
-                            placeholder="Add new team category..." 
+                        <input
+                            type="text"
+                            className="category-add-input"
+                            placeholder="Add new team category..."
                             value={newTeamCat}
                             onChange={e => setNewTeamCat(e.target.value)}
                             onKeyDown={e => e.key === 'Enter' && addTeamCategory()}
                         />
-                        <button 
+                        <button
                             type="button"
-                            onClick={addTeamCategory} 
+                            onClick={addTeamCategory}
                             className="category-add-btn"
                             title="Add Category"
                         >
@@ -337,26 +400,26 @@ const WebsiteSettings = () => {
                                 <li key={cat} className="category-item">
                                     {editingTeamCat === cat ? (
                                         <div className="category-edit-form">
-                                            <input 
-                                                type="text" 
+                                            <input
+                                                type="text"
                                                 className="category-edit-input"
-                                                value={editTeamInput} 
-                                                onChange={e => setEditTeamInput(e.target.value)} 
+                                                value={editTeamInput}
+                                                onChange={e => setEditTeamInput(e.target.value)}
                                                 onKeyDown={e => e.key === 'Enter' && saveTeamEdit(cat)}
                                                 autoFocus
                                             />
-                                            <button 
+                                            <button
                                                 type="button"
-                                                onClick={() => saveTeamEdit(cat)} 
-                                                className="category-edit-save" 
+                                                onClick={() => saveTeamEdit(cat)}
+                                                className="category-edit-save"
                                                 title="Save"
                                             >
                                                 <CheckCircleIcon size={16} />
                                             </button>
-                                            <button 
+                                            <button
                                                 type="button"
-                                                onClick={() => setEditingTeamCat(null)} 
-                                                className="category-edit-cancel" 
+                                                onClick={() => setEditingTeamCat(null)}
+                                                className="category-edit-cancel"
                                                 title="Cancel"
                                             >
                                                 <XIcon size={16} />
@@ -369,18 +432,18 @@ const WebsiteSettings = () => {
                                                 {cat}
                                             </span>
                                             <div className="category-actions">
-                                                <button 
+                                                <button
                                                     type="button"
-                                                    onClick={() => { setEditingTeamCat(cat); setEditTeamInput(cat); }} 
-                                                    className="category-action-btn category-btn-edit" 
+                                                    onClick={() => { setEditingTeamCat(cat); setEditTeamInput(cat); }}
+                                                    className="category-action-btn category-btn-edit"
                                                     title="Edit category"
                                                 >
                                                     <EditIcon size={15} />
                                                 </button>
-                                                <button 
+                                                <button
                                                     type="button"
-                                                    onClick={() => removeTeamCategory(cat)} 
-                                                    className="category-action-btn category-btn-delete" 
+                                                    onClick={() => removeTeamCategory(cat)}
+                                                    className="category-action-btn category-btn-delete"
                                                     title="Remove category"
                                                 >
                                                     <TrashIcon size={15} />

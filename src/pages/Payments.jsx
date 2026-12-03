@@ -39,6 +39,34 @@ const MONTH_LIST = [
   { val: '12', label: 'December' },
 ];
 
+const loadFinanceExpenses = async (config) => {
+  const api = import.meta.env.VITE_API_BASE_URL;
+  const { data, headers } = await axios.get(api + '/expenses', config);
+  if (headers['x-clinic-expenses-included'] === 'true' || data.some(row => row.source === 'clinic-expense')) {
+    return data;
+  }
+
+  // Earlier backends serve the clinic journal and the finance list separately.
+  try {
+    const { data: journal } = await axios.get(api + '/clinic-expenses', config);
+    const categories = new Map(journal.members.map(({ id, name }) => [id, name]));
+    const clinicRows = journal.expenses.map(expense => ({
+      _id: 'clinic-expense:' + expense.id,
+      date: expense.date,
+      party: expense.purpose,
+      amount: expense.amount,
+      category: categories.get(expense.memberId) || 'Uncategorized',
+      account: expense.account || 'Unspecified',
+      createdAt: expense.createdAt,
+      source: 'clinic-expense',
+    }));
+    return [...data, ...clinicRows].sort((a, b) => new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date));
+  } catch (error) {
+    if (![403, 404].includes(error.response?.status)) console.error('Error fetching clinic expenses:', error);
+    return data;
+  }
+};
+
 const parseItemDate = (item) => {
   if (!item) return null;
   const raw = item.date || item.createdAt;
@@ -172,6 +200,10 @@ const Payments = () => {
         const config = { headers: { Authorization: `Bearer ${token}` } };
         
         
+        loadFinanceExpenses(config)
+          .then(setExpenses)
+          .catch(error => console.error('Error fetching expenses:', error));
+
         // --- START PARALLEL FETCH ---
         const [
           patientsRes,
@@ -181,7 +213,6 @@ const Payments = () => {
           settingsRes,
           invoicesRes,
           collectionsRes,
-          expensesRes,
           expenseCategoriesRes
         ] = await Promise.all([
           axios.get(`${import.meta.env.VITE_API_BASE_URL}/patients`, config),
@@ -191,7 +222,6 @@ const Payments = () => {
           axios.get(`${import.meta.env.VITE_API_BASE_URL}/settings`, config),
           axios.get(`${import.meta.env.VITE_API_BASE_URL}/invoices`, config),
           axios.get(`${import.meta.env.VITE_API_BASE_URL}/collections`, config),
-          axios.get(`${import.meta.env.VITE_API_BASE_URL}/expenses`, config),
           axios.get(`${import.meta.env.VITE_API_BASE_URL}/expense-categories`, config).catch(() => ({ data: [] }))
         ]);
 
@@ -239,7 +269,6 @@ const Payments = () => {
         setInvoices(mappedInvoices);
 
         setCollections(collectionsRes.data || []);
-        setExpenses(expensesRes.data || []);
         setExpenseCategories(expenseCategoriesRes.data || []);
         // --- END PARALLEL FETCH ---
 
@@ -2459,8 +2488,9 @@ const [saleTotalAmount, setSaleTotalAmount] = useState(0);
                           <DownloadIcon size={17} />
                         </button>
                          )}
-                         {exp.pharmacyBill && <span style={{ fontSize: '11px', color: '#94a3b8' }}>From Pharmacy Bills</span>}
-                         {perm('expense-edit') && !exp.pharmacyBill && (<>
+                         {exp.source === 'clinic-expense' && <span style={{ fontSize: '11px', color: '#64748b' }}>From Clinic Expense</span>}
+                               {exp.pharmacyBill && <span style={{ fontSize: '11px', color: '#94a3b8' }}>From Pharmacy Bills</span>}
+                         {perm('expense-edit') && !exp.pharmacyBill && exp.source !== 'clinic-expense' && (<>
                         <button type="button" onClick={() => openEditExpense(exp)} className="pay-card-icon-btn btn-edit" title="Edit Expense">
                           <EditIcon size={17} />
                         </button>
@@ -2520,8 +2550,9 @@ const [saleTotalAmount, setSaleTotalAmount] = useState(0);
                         <td className="text-right">
                            <div className="payments-table-actions">
                                {perm('reports') && <button type="button" onClick={() => handleDownloadExpenseReceipt(exp)} className="payments-icon-action-btn" title="Download Receipt"><DownloadIcon size={15} /></button>}
-                               {perm('expense-edit') && !exp.pharmacyBill && <button type="button" onClick={() => openEditExpense(exp)} className="payments-icon-action-btn" title="Edit"><EditIcon size={15} /></button>}
-                               {perm('expense-edit') && !exp.pharmacyBill && <button type="button" onClick={() => handleDeleteExpense(exp._id)} className="payments-icon-action-btn btn-delete" title="Delete"><TrashIcon size={15} /></button>}
+                               {perm('expense-edit') && !exp.pharmacyBill && exp.source !== 'clinic-expense' && <button type="button" onClick={() => openEditExpense(exp)} className="payments-icon-action-btn" title="Edit"><EditIcon size={15} /></button>}
+                               {perm('expense-edit') && !exp.pharmacyBill && exp.source !== 'clinic-expense' && <button type="button" onClick={() => handleDeleteExpense(exp._id)} className="payments-icon-action-btn btn-delete" title="Delete"><TrashIcon size={15} /></button>}
+                               {exp.source === 'clinic-expense' && <span style={{ fontSize: '11px', color: '#64748b' }}>From Clinic Expense</span>}
                                {exp.pharmacyBill && !childNo && <span style={{ fontSize: '11px', color: '#94a3b8', whiteSpace: 'nowrap' }} title="Edit or remove this payment from Pharmacy Bills">From Pharmacy Bills</span>}
                            </div>
                         </td>

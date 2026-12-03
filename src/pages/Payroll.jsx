@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import moment from 'moment';
 import jsPDF from 'jspdf';
@@ -27,6 +27,19 @@ const formatHrMin = (totalMinutes) => {
   return m === 0 ? `${h} hr` : `${h} hr ${m} min`;
 };
 
+const IncentiveAmountForm = ({ amount, label, busy, onAdd }) => (
+  <form className="payroll-incentive-amount" onSubmit={event => {
+    event.preventDefault();
+    onAdd(Number(new FormData(event.currentTarget).get('amount')));
+  }}>
+    <label>
+      <span>{label} (₹)</span>
+      <input type="number" name="amount" min="0" step="1" defaultValue={amount} required disabled={busy} />
+    </label>
+    <button type="submit" disabled={busy}>{busy ? 'Adding...' : 'Add'}</button>
+  </form>
+);
+
 const Payroll = () => {
   const user = JSON.parse(localStorage.getItem('user') || '{}');
   const { can } = usePermissions();
@@ -47,6 +60,12 @@ const Payroll = () => {
 
   // Sales Commission Modal State
   const [salesModalUserId, setSalesModalUserId] = useState(null);
+  const manualSaleRequest = useRef(null);
+  const [manualSaleSaving, setManualSaleSaving] = useState(false);
+  const [manualSaleError, setManualSaleError] = useState('');
+  const [manualSaleAmount, setManualSaleAmount] = useState('');
+  const [manualLeadCount, setManualLeadCount] = useState('1');
+  const [editingManualEntry, setEditingManualEntry] = useState(null);
   const [commissionUpdatingId, setCommissionUpdatingId] = useState(null);
   const salesModalRecord = (payrollData.details || []).find(d => d.user._id === salesModalUserId);
 
@@ -55,18 +74,98 @@ const Payroll = () => {
   const leadsModalRecord = (payrollData.details || []).find(d => d.user._id === leadsModalUserId);
 
   // endpoint: 'commission' for sales, 'lead-bonus' for leads
-  const handleToggleCommission = async (item, add, endpoint = 'commission') => {
+  const handleToggleCommission = async (item, add, endpoint = 'commission', amount) => {
     setCommissionUpdatingId(item._id);
     try {
       const token = localStorage.getItem('token');
-      await axios.post(`${import.meta.env.VITE_API_BASE_URL}/payroll/${endpoint}/${item._id}`, { add }, {
+      await axios.post(`${import.meta.env.VITE_API_BASE_URL}/payroll/${endpoint}/${item._id}`, { add, ...(amount === undefined ? {} : { amount }) }, {
         headers: { Authorization: `Bearer ${token}` }
       });
       await fetchPayroll(false);
     } catch (err) {
-      alert(err.response?.data?.message || 'Error updating commission');
+      alert(err.response?.data?.message || 'Could not update incentive');
     } finally {
       setCommissionUpdatingId(null);
+    }
+  };
+
+  const handleManualEntry = async (event, isLead = false) => {
+    event.preventDefault();
+    if (manualSaleSaving) return;
+    const supported = isLead ? payrollData.supportsManualLeadCount : payrollData.supportsManualSaleCount;
+    if (!supported) {
+      setManualSaleError('Restart the backend to save monthly counts.');
+      return;
+    }
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const payload = {
+      employeeId: isLead ? leadsModalUserId : salesModalUserId,
+      date: fields.get('date'),
+      ...(isLead ? { leadCount: Number(fields.get('leadCount')) } : {
+        amount: Number(fields.get('amount')),
+        saleCount: Number(fields.get('saleCount') ?? 1),
+      }),
+    };
+    const key = JSON.stringify(payload);
+    const editing = editingManualEntry;
+    if (manualSaleRequest.current?.key !== key) {
+      manualSaleRequest.current = { key, id: crypto.randomUUID() };
+    }
+    setManualSaleSaving(true);
+    setManualSaleError('');
+    try {
+      const endpoint = isLead ? '/payroll/manual-leads' : '/payroll/manual-sales';
+      const url = import.meta.env.VITE_API_BASE_URL + endpoint;
+      const config = { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } };
+      if (editing) {
+        await axios.patch(url + '/' + editing._id, payload, config);
+        setEditingManualEntry(null);
+      } else {
+        await axios.post(url, { ...payload, requestId: manualSaleRequest.current.id }, config);
+      }
+      manualSaleRequest.current = null;
+      form.reset();
+      setManualSaleAmount('');
+      setManualLeadCount('1');
+      await fetchPayroll(false);
+    } catch (error) {
+      setManualSaleError(error.response?.data?.message || 'Could not save the manual entry.');
+    } finally {
+      setManualSaleSaving(false);
+    }
+  };
+
+  const editManualEntry = (entry, isLead) => {
+    setEditingManualEntry(entry);
+    if (isLead) setManualLeadCount(String(entry.leadCount));
+    else setManualSaleAmount(String(entry.saleAmount));
+    setManualSaleError('');
+  };
+
+  const cancelManualEdit = () => {
+    setEditingManualEntry(null);
+    setManualLeadCount('1');
+    setManualSaleAmount('');
+    setManualSaleError('');
+  };
+
+  const deleteManualEntry = async (entry, isLead) => {
+    const label = isLead ? 'converted lead' : 'sale';
+    if (manualSaleSaving || !window.confirm('Delete this manual ' + label + ' entry?')) return;
+    setManualSaleSaving(true);
+    setManualSaleError('');
+    try {
+      const endpoint = isLead ? '/payroll/manual-leads/' : '/payroll/manual-sales/';
+      await axios.delete(import.meta.env.VITE_API_BASE_URL + endpoint + entry._id, {
+        headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
+      });
+      if (editingManualEntry?._id === entry._id) cancelManualEdit();
+      await fetchPayroll(false);
+    } catch (error) {
+      setManualSaleError(error.response?.data?.message || 'Could not delete the manual entry.');
+    } finally {
+      setManualSaleSaving(false);
     }
   };
 
@@ -153,6 +252,16 @@ const Payroll = () => {
     });
   };
 
+  useEffect(() => {
+    setManualSaleAmount('');
+    setManualLeadCount('1');
+    setEditingManualEntry(null);
+    setManualSaleError('');
+  }, [salesModalUserId, leadsModalUserId, currentMonth]);
+
+  const salesPercent = payrollData.incentives?.salesPercent ?? 5;
+  const leadAmount = payrollData.incentives?.leadAmount ?? 25;
+
   // Sales commission + lead bonus summary with Add buttons (used in table and mobile cards)
   const renderIncentives = (record) => {
     const sales = record.salesSummary || {};
@@ -161,9 +270,9 @@ const Payroll = () => {
       {
         key: 'sales',
         label: 'Sales',
-        rate: '5%',
+        rate: salesPercent + '%',
         value: `₹${(sales.totalSales || 0).toLocaleString()}`,
-        count: `${sales.sales?.length || 0} bills`,
+        count: `${sales.saleCount ?? sales.sales?.length ?? 0} sales`,
         added: sales.commissionAdded || 0,
         pending: sales.commissionPending || 0,
         onAdd: () => setSalesModalUserId(record.user._id),
@@ -178,7 +287,7 @@ const Payroll = () => {
       record.isTelecaller && {
         key: 'leads',
         label: 'Converted Leads',
-        rate: '₹25',
+        rate: '₹' + leadAmount,
         value: `${leads.totalLeads || 0}`,
         count: 'converted',
         added: leads.bonusAdded || 0,
@@ -389,7 +498,7 @@ const Payroll = () => {
           <div className="payroll-stat-value">
             {payrollData.summary.workingDays || 0} <span style={{ fontSize: '14px', fontWeight: 500, color: '#64748b' }}>Days</span>
           </div>
-          <div className="payroll-stat-desc">Excluding Sundays</div>
+          <div className="payroll-stat-desc">Calendar days</div>
         </div>
 
         <div className="payroll-stat-card stat-accrued">
@@ -794,6 +903,12 @@ const Payroll = () => {
                       }
                     }
                     
+                    if (log.sundayFullDay) statusLabel = 'Sunday Full Day';
+                    if (log.sundayEveningHours > 0) {
+                      statusLabel += '\nEvening: ' + formatHrMin(log.sundayEveningHours * 60) +
+                        ' / Rs ' + log.sundayEveningPay.toLocaleString('en-IN');
+                    }
+
                     return [
                       logDate.format('DD MMM YYYY'), 
                       statusLabel, 
@@ -920,9 +1035,27 @@ const Payroll = () => {
                     statusLabel = `Holiday (${log.holidayName || 'Official'})`;
                   }
 
-                  // calc hours if clockOut is there
+                  if (log.sundayFullDay) {
+                    statusColor = '#10b981';
+                    statusLabel = 'Sunday Full Day';
+                  } else if (log.status === 'short-time') {
+                    statusColor = '#f59e0b';
+                    statusLabel = 'Short Time';
+                  }
+
+                  const timedShifts = (log.shifts || []).filter(shift => shift.clockIn);
+                  const shifts = selectedLogsForUser.user.timings || [];
+                  const showShiftDetails = shifts.length > 1 && log.status !== 'holiday';
+                  const closedShifts = timedShifts.filter(shift => shift.clockOut);
+
+                  // Show recorded working time without counting the break between shifts.
                   let hoursWorked = '-';
-                  if (log.clockIn && log.clockOut) {
+                  if (timedShifts.length) {
+                    if (closedShifts.length) {
+                      hoursWorked = formatHrMin(closedShifts.reduce((minutes, shift) =>
+                        minutes + Math.max(0, moment(shift.clockOut).diff(moment(shift.clockIn), 'minutes')), 0));
+                    }
+                  } else if (log.clockIn && log.clockOut) {
                     hoursWorked = formatHrMin(moment(log.clockOut).diff(moment(log.clockIn), 'minutes'));
                   }
                   
@@ -961,7 +1094,22 @@ const Payroll = () => {
                           </svg>
                           <span className="log-status-text">{statusLabel}</span>
                         </div>
-                        <div className="log-timing-text">{timeRange}</div>
+                        {showShiftDetails ? (
+                          <div className="log-timing-text">
+                            {shifts.map((_, shiftIndex) => {
+                              const punches = timedShifts.filter(shift => (shift.shiftIndex ?? 0) === shiftIndex);
+                              const recorded = punches.map(shift => moment(shift.clockIn).format('HH:mm') + ' - ' +
+                                (shift.clockOut ? moment(shift.clockOut).format('HH:mm') : 'No clock-out')).join(', ');
+                              return <div key={shiftIndex}>Shift {shiftIndex + 1}: {recorded || 'No shift clock-in recorded'}</div>;
+                            })}
+                            {!timedShifts.length && log.clockIn && <div>Day log: {timeRange}</div>}
+                          </div>
+                        ) : <div className="log-timing-text">{timeRange}</div>}
+                        {log.sundayEveningHours > 0 && (
+                          <div className="log-timing-text" style={{ color: '#047857', fontWeight: 600 }}>
+                            Evening extra: {formatHrMin(log.sundayEveningHours * 60)} {'·'} {'₹' + log.sundayEveningPay.toLocaleString('en-IN')}
+                          </div>
+                        )}
                       </div>
                       <div className="log-hours-col">
                         {hoursWorked}
@@ -981,11 +1129,11 @@ const Payroll = () => {
       {/* Sales & Commission Modal */}
       {salesModalRecord && (
         <div className="modal-overlay" style={{ zIndex: 1100 }} onClick={() => setSalesModalUserId(null)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '620px', width: '94%', borderRadius: '12px', padding: 0, overflow: 'hidden' }}>
+          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '620px', width: '94%', maxHeight: 'calc(100dvh - 32px)', borderRadius: '12px', padding: 0, overflowY: 'auto' }}>
             <div style={{ background: '#144b79', color: '#fff', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#fff' }}>Sales Commission - {salesModalRecord.user.name}</h3>
-                <div style={{ fontSize: '12px', opacity: 0.85 }}>{currentMonth.format('MMMM YYYY')} · 5% of total sale</div>
+                <div style={{ fontSize: '12px', opacity: 0.85 }}>{currentMonth.format('MMMM YYYY')} · {salesPercent}% of total sale</div>
               </div>
               <button
                 type="button"
@@ -1018,6 +1166,38 @@ const Payroll = () => {
               {' = '}Live Balance: <strong style={{ color: '#144b79' }}>₹{(salesModalRecord.earned || 0).toLocaleString()}</strong>
             </div>
 
+            {perm('incentives') && (
+              <form key={editingManualEntry?._id || salesModalUserId + currentMonth.format('YYYY-MM')} className="payroll-manual-sale" onSubmit={handleManualEntry}>
+                <h4>{editingManualEntry ? 'Edit Manual Sale' : 'Record Monthly Sales'}</h4>
+                <label>
+                  Sale Date
+                  <input type="date" name="date" required
+                    min={currentMonth.clone().startOf('month').format('YYYY-MM-DD')}
+                    max={currentMonth.clone().endOf('month').format('YYYY-MM-DD')}
+                    defaultValue={editingManualEntry?.manualDate || (currentMonth.isSame(moment(), 'month') ? moment() : currentMonth.clone().startOf('month')).format('YYYY-MM-DD')} />
+                </label>
+                <label>
+                  Number of Sales
+                  <input type="number" name="saleCount" min="1" step="1" defaultValue={editingManualEntry?.saleCount ?? 1} required />
+                </label>
+                <label>
+                  Total Sale Amount (₹)
+                  <input type="number" name="amount" min="0" step="0.01" placeholder="0.00" value={manualSaleAmount}
+                    onChange={event => setManualSaleAmount(event.target.value)} />
+                </label>
+                <div className="payroll-manual-sale-preview">
+                  <span>Estimated commission ({salesPercent}%)</span>
+                  <strong>{'₹' + Math.round((Number(manualSaleAmount) || 0) * salesPercent / 100).toLocaleString('en-IN')}</strong>
+                </div>
+                <button type="submit" disabled={manualSaleSaving || !payrollData.supportsManualSaleCount}>{manualSaleSaving ? 'Saving...' : editingManualEntry ? 'Save Changes' : 'Add Sales'}</button>
+                {editingManualEntry ? (
+                  <small><button type="button" className="payroll-manual-lead-cancel" onClick={cancelManualEdit}>Cancel edit</button></small>
+                ) : <small>Enter the combined amount for these sales. Sales Book entries are counted separately.</small>}
+                {!payrollData.supportsManualSaleCount && <p role="alert">Restart the backend to save monthly sale counts.</p>}
+                {manualSaleError && <p role="alert">{manualSaleError}</p>}
+              </form>
+            )}
+
             {perm('incentives') && (salesModalRecord.salesSummary?.commissionPending || 0) > 0 && (
               <div style={{ padding: '4px 20px 8px' }}>
                 <button
@@ -1026,7 +1206,7 @@ const Payroll = () => {
                   onClick={() => handleAddAllCommission(salesModalRecord.salesSummary.sales.filter(s => !s.commissionAdded))}
                   style={{ width: '100%', padding: '10px', borderRadius: '8px', border: 'none', background: '#10b981', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: commissionUpdatingId ? 'not-allowed' : 'pointer' }}
                 >
-                  {commissionUpdatingId === 'all' ? 'Adding...' : `+ Add All ₹${salesModalRecord.salesSummary.commissionPending.toLocaleString()} to Live Balance`}
+                  {commissionUpdatingId === 'all' ? 'Adding...' : `+ Add All Defaults ₹${salesModalRecord.salesSummary.commissionPending.toLocaleString()} to Live Balance`}
                 </button>
               </div>
             )}
@@ -1040,8 +1220,14 @@ const Payroll = () => {
                 salesModalRecord.salesSummary.sales.map(sale => (
                   <div key={sale._id} style={{ padding: '10px 12px', border: '1px solid #e2e8f0', borderRadius: '8px', marginBottom: '10px', background: sale.commissionAdded ? '#f0fdf4' : '#fff' }}>
                     <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', marginBottom: '6px' }}>
-                      {sale.client} <span style={{ fontSize: '11px', fontWeight: 500, color: '#64748b' }}>· {sale.date}</span>
+                      {sale.client} <span className="payroll-sale-count">{sale.saleCount ?? 1} {(sale.saleCount ?? 1) === 1 ? 'sale' : 'sales'}</span> <span style={{ fontSize: '11px', fontWeight: 500, color: '#64748b' }}>· {sale.date}</span>
                     </div>
+                    {perm('incentives') && payrollData.supportsManualSaleChanges && sale.manualDate && !sale.commissionAdded && (
+                      <div className="payroll-manual-lead-actions">
+                        <button type="button" disabled={manualSaleSaving || !!commissionUpdatingId} onClick={() => editManualEntry(sale, false)}>Edit</button>
+                        <button type="button" disabled={manualSaleSaving || !!commissionUpdatingId} onClick={() => deleteManualEntry(sale, false)}>Delete</button>
+                      </div>
+                    )}
 
                     {/* Services / packages / medicines in this sale with price */}
                     <div style={{ border: '1px solid #f1f5f9', borderRadius: '6px', marginBottom: '8px' }}>
@@ -1059,7 +1245,7 @@ const Payroll = () => {
 
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
                       <div style={{ fontSize: '12px', color: '#334155' }}>
-                        5% of ₹{sale.saleAmount.toLocaleString()} = <strong style={{ color: '#10b981' }}>₹{sale.commission.toLocaleString()}</strong>
+                        {sale.commissionAdded ? 'Credited commission' : salesPercent + '% of ₹' + sale.saleAmount.toLocaleString()} = <strong style={{ color: '#10b981' }}>₹{sale.commission.toLocaleString()}</strong>
                       </div>
                     {perm('incentives') && (sale.commissionAdded ? (
                       <button
@@ -1071,10 +1257,17 @@ const Payroll = () => {
                       >
                         {commissionUpdatingId === sale._id ? '...' : '✓ Added (Undo)'}
                       </button>
+                    ) : payrollData.supportsManualIncentives ? (
+                      <IncentiveAmountForm key={sale.commission}
+                        amount={sale.commission}
+                        label="Commission"
+                        busy={!!commissionUpdatingId}
+                        onAdd={amount => handleToggleCommission(sale, true, 'commission', amount)}
+                      />
                     ) : (
                       <button
                         type="button"
-                        disabled={commissionUpdatingId === sale._id}
+                        disabled={!!commissionUpdatingId}
                         onClick={() => handleToggleCommission(sale, true)}
                         title="Add this commission to total salary"
                         style={{ padding: '7px 12px', borderRadius: '7px', border: 'none', background: '#144b79', color: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
@@ -1098,7 +1291,7 @@ const Payroll = () => {
             <div style={{ background: '#144b79', color: '#fff', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#fff' }}>Lead Bonus - {leadsModalRecord.user.name}</h3>
-                <div style={{ fontSize: '12px', opacity: 0.85 }}>{currentMonth.format('MMMM YYYY')} · ₹25 per converted lead</div>
+                <div style={{ fontSize: '12px', opacity: 0.85 }}>{currentMonth.format('MMMM YYYY')} · ₹{leadAmount} per converted lead</div>
               </div>
               <button
                 type="button"
@@ -1131,6 +1324,36 @@ const Payroll = () => {
               {' = '}Live Balance: <strong style={{ color: '#144b79' }}>₹{(leadsModalRecord.earned || 0).toLocaleString()}</strong>
             </div>
 
+            {perm('incentives') && (
+              <form key={editingManualEntry?._id || leadsModalUserId + currentMonth.format('YYYY-MM')} className="payroll-manual-sale payroll-manual-leads" onSubmit={event => handleManualEntry(event, true)}>
+                <h4>{editingManualEntry ? 'Edit Manual Converted Leads' : 'Record Monthly Converted Leads'}</h4>
+                <label>
+                  Date
+                  <input type="date" name="date" required
+                    min={currentMonth.clone().startOf('month').format('YYYY-MM-DD')}
+                    max={currentMonth.clone().endOf('month').format('YYYY-MM-DD')}
+                    defaultValue={editingManualEntry?.manualDate || (currentMonth.isSame(moment(), 'month') ? moment() : currentMonth.clone().startOf('month')).format('YYYY-MM-DD')} />
+                </label>
+                <label>
+                  Number of Converted Leads
+                  <input type="number" name="leadCount" min="1" step="1" required value={manualLeadCount}
+                    onChange={event => setManualLeadCount(event.target.value)} />
+                </label>
+                <div className="payroll-manual-sale-preview">
+                  <span>Estimated bonus</span>
+                  <strong>{'₹' + ((Number(manualLeadCount) || 0) * leadAmount).toLocaleString('en-IN')}</strong>
+                </div>
+                <button type="submit" disabled={manualSaleSaving || !payrollData.supportsManualLeadCount}>
+                  {manualSaleSaving ? 'Saving...' : editingManualEntry ? 'Save Changes' : 'Add Converted Leads'}
+                </button>
+                {editingManualEntry ? (
+                  <small><button type="button" className="payroll-manual-lead-cancel" onClick={cancelManualEdit}>Cancel edit</button></small>
+                ) : <small>Enter conversions that are missing from the Leads page.</small>}
+                {!payrollData.supportsManualLeadCount && <p role="alert">Restart the backend to save manual converted leads.</p>}
+                {manualSaleError && <p role="alert">{manualSaleError}</p>}
+              </form>
+            )}
+
             {perm('incentives') && (leadsModalRecord.leadsSummary?.bonusPending || 0) > 0 && (
               <div style={{ padding: '4px 20px 8px' }}>
                 <button
@@ -1139,7 +1362,7 @@ const Payroll = () => {
                   onClick={() => handleAddAllCommission(leadsModalRecord.leadsSummary.leads.filter(l => !l.bonusAdded), 'lead-bonus')}
                   style={{ width: '100%', padding: '10px', borderRadius: '8px', border: 'none', background: '#10b981', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: commissionUpdatingId ? 'not-allowed' : 'pointer' }}
                 >
-                  {commissionUpdatingId === 'all' ? 'Adding...' : `+ Add All ₹${leadsModalRecord.leadsSummary.bonusPending.toLocaleString()} to Live Balance`}
+                  {commissionUpdatingId === 'all' ? 'Adding...' : `+ Add All Defaults ₹${leadsModalRecord.leadsSummary.bonusPending.toLocaleString()} to Live Balance`}
                 </button>
               </div>
             )}
@@ -1154,11 +1377,17 @@ const Payroll = () => {
                   <div key={lead._id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', border: '1px solid #e2e8f0', borderRadius: '8px', marginBottom: '8px', background: lead.bonusAdded ? '#f0fdf4' : '#fff' }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-                        {lead.fullName} <span style={{ fontSize: '11px', fontWeight: 500, color: '#64748b' }}>· {lead.date}</span>
+                        {lead.fullName} <span className="payroll-sale-count">{lead.leadCount ?? 1} {(lead.leadCount ?? 1) === 1 ? 'lead' : 'leads'}</span> <span style={{ fontSize: '11px', fontWeight: 500, color: '#64748b' }}>· {lead.date}</span>
                       </div>
                       <div style={{ fontSize: '11px', color: '#64748b' }}>
                         {lead.mobile}{lead.source ? ` · ${lead.source}` : ''}{lead.status ? ` · ${lead.status}` : ''}
                       </div>
+                      {perm('incentives') && payrollData.supportsManualLeadChanges && lead.manualDate && !lead.bonusAdded && (
+                        <div className="payroll-manual-lead-actions">
+                          <button type="button" disabled={manualSaleSaving || !!commissionUpdatingId} onClick={() => editManualEntry(lead, true)}>Edit</button>
+                          <button type="button" disabled={manualSaleSaving || !!commissionUpdatingId} onClick={() => deleteManualEntry(lead, true)}>Delete</button>
+                        </div>
+                      )}
                     </div>
                     {perm('incentives') && (lead.bonusAdded ? (
                       <button
@@ -1170,10 +1399,17 @@ const Payroll = () => {
                       >
                         {commissionUpdatingId === lead._id ? '...' : '✓ Added (Undo)'}
                       </button>
+                    ) : payrollData.supportsManualIncentives ? (
+                      <IncentiveAmountForm key={lead.bonus}
+                        amount={lead.bonus}
+                        label="Bonus"
+                        busy={!!commissionUpdatingId}
+                        onAdd={amount => handleToggleCommission(lead, true, 'lead-bonus', amount)}
+                      />
                     ) : (
                       <button
                         type="button"
-                        disabled={commissionUpdatingId === lead._id}
+                        disabled={!!commissionUpdatingId}
                         onClick={() => handleToggleCommission(lead, true, 'lead-bonus')}
                         title="Add this lead bonus to total salary"
                         style={{ padding: '7px 12px', borderRadius: '7px', border: 'none', background: '#144b79', color: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
@@ -1227,6 +1463,9 @@ const Payroll = () => {
                   )}
                   {payModalUser.paid > 0 && (
                     <div>Already Paid: <strong style={{ color: '#3b82f6' }}>₹{(payModalUser.paid || 0).toLocaleString()}</strong></div>
+                  )}
+                  {(payModalUser.sundayExtraPay || 0) > 0 && (
+                    <div>Sunday evening extra included: <strong>{'₹' + payModalUser.sundayExtraPay.toLocaleString('en-IN')}</strong></div>
                   )}
                   {payModalUser.pendingAmount !== undefined && (
                     <div>Pending: <strong style={{ color: '#ef4444' }}>₹{(payModalUser.pendingAmount || 0).toLocaleString()}</strong></div>

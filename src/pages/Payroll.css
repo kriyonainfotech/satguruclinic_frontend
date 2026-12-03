@@ -1138,3 +1138,167 @@
 .incentive-mobile-wrap .incentive-stack {
   min-width: 0;
 }
+
+.payroll-incentive-amount {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.payroll-incentive-amount label {
+  display: grid;
+  gap: 3px;
+  color: #475569;
+  font-size: 11px;
+}
+
+.payroll-incentive-amount input,
+.payroll-incentive-amount button {
+  height: 32px;
+  border-radius: 7px;
+  padding: 0 8px;
+}
+
+.payroll-incentive-amount input {
+  width: 90px;
+  border: 1px solid #cbd5e1;
+}
+
+.payroll-incentive-amount button {
+  border: 0;
+  background: #144b79;
+  color: white;
+  font-weight: 700;
+}
+
+.modal-content form.payroll-manual-sale {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 4px 20px 14px;
+  padding: 14px;
+  border: 1px solid #dbe5ef;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.payroll-manual-sale h4,
+.payroll-manual-sale small,
+.payroll-manual-sale [role="alert"] {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.payroll-manual-sale h4 {
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.payroll-manual-sale small,
+.payroll-sale-count {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.modal-content .payroll-manual-sale label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+  color: #334155;
+}
+
+.payroll-manual-sale input,
+.payroll-manual-sale button {
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+}
+
+.payroll-manual-sale button {
+  grid-column: 1 / -1;
+  justify-self: end;
+  border-color: #144b79;
+  background: #144b79;
+  color: white;
+  font-weight: 700;
+}
+
+.payroll-manual-sale [role="alert"] {
+  font-size: 12px;
+  color: #b91c1c;
+}
+
+@media (max-width: 540px) {
+  .modal-content form.payroll-manual-sale {
+    grid-template-columns: minmax(0, 1fr);
+    margin-inline: 12px;
+  }
+  .payroll-manual-sale button {
+    justify-self: stretch;
+  }
+}
+
+.payroll-manual-sale-preview {
+  grid-column: 1 / span 2;
+  display: grid;
+  gap: 2px;
+  align-self: center;
+  font-size: 12px;
+  color: #475569;
+}
+
+.payroll-manual-sale-preview strong {
+  color: #047857;
+  font-size: 16px;
+}
+
+.payroll-manual-sale-preview + button {
+  grid-column: 3;
+}
+
+.payroll-manual-sale button:disabled {
+  opacity: 0.55;
+}
+
+@media (max-width: 540px) {
+  .payroll-manual-sale-preview,
+  .payroll-manual-sale-preview + button {
+    grid-column: 1;
+  }
+}
+
+@media (min-width: 541px) {
+  .modal-content form.payroll-manual-leads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .payroll-manual-leads .payroll-manual-sale-preview {
+    grid-column: 1;
+  }
+  .payroll-manual-leads .payroll-manual-sale-preview + button {
+    grid-column: 2;
+  }
+}
+
+.payroll-manual-lead-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.payroll-manual-lead-actions button,
+.payroll-manual-sale button.payroll-manual-lead-cancel {
+  height: auto;
+  padding: 4px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: white;
+  color: #144b79;
+  font-size: 12px;
+}
+.payroll-manual-lead-actions button:last-child {
+  color: #b91c1c;
+}
