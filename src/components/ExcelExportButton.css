@@ -1,0 +1,37 @@
+.excel-export-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid #bcdccd;
+  border-radius: 7px;
+  background: #f0fdf6;
+  color: #146148;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.excel-export-button:hover:not(:disabled) {
+  background: #dcf6e8;
+  color: #0d4c37;
+}
+.excel-export-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.excel-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.patient-directory-actions {
+  justify-content: flex-end;
+}
+
+.patient-directory-actions .excel-export-button {
+  min-height: 38px;
+}

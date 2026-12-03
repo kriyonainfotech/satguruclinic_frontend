@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SaleEntryModal from '../components/SaleEntryModal';
@@ -658,11 +659,20 @@ const Appointments = () => {
     <div className="task-page-container">
       <div className="page-header" style={{ marginBottom: '16px' }}>
         <h2>Appointments Schedule</h2>
+        <div className="excel-export-actions">
+          <ExcelExportButton filename="appointments" rows={filteredAppointments} columns={[
+            ["Date", appointment => appointment.appointmentDate?.slice(0, 10)],
+            ["Time", appointment => appointment.timeSlot],
+            ["Patient", appointment => appointment.patientId?.fullName],
+            ["Status", appointment => appointment.status],
+            ["Created by", appointment => appointment.createdBy?.name],
+          ]} />
         {perm('create') && (
           <button onClick={openModal} className="crm-btn crm-btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <PlusIcon /> Add Appointment
           </button>
         )}
+        </div>
       </div>
 
                 {/* Filters Row */}

@@ -1,3 +1,4 @@
+import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { PlusIcon, TrashIcon, EditIcon, XIcon, UserIcon, SearchIcon, PhoneIcon, CalendarIcon, EyeIcon } from '../components/Icons';
@@ -608,7 +609,7 @@ const PatientManagement = () => {
       <div className="page-header" style={{ marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h2>Patient Directory</h2>
         
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="excel-export-actions patient-directory-actions">
           {canBirthdays && todayBirthdays.length > 0 && (
             <button 
               onClick={() => setShowBirthdayModal(true)}
@@ -625,6 +626,17 @@ const PatientManagement = () => {
               {todayBirthdays.length} Birthday{todayBirthdays.length > 1 ? 's' : ''} Today
             </button>
           )}
+
+          <ExcelExportButton filename="patient-directory" rows={displayedPatients} columns={[
+            ['Patient ID', patient => patient.patientId],
+            ['Patient', patient => patient.fullName],
+            ['Age', patient => patient.age],
+            ['Gender', patient => patient.gender],
+            ['Mobile', patient => patient.mobileNumber],
+            ['Registered', patient => patient.registrationDate?.slice(0, 10)],
+            ['Created by', patient => patient.createdBy?.name],
+            ['Status', patient => patient.status || 'Active'],
+          ]} />
 
           {perm('create') && (
             <button 
@@ -1459,6 +1471,25 @@ const PatientManagement = () => {
               <button onClick={() => setHistoryModal({ ...historyModal, show: false })} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '20px', color: '#94a3b8' }}>&times;</button>
             </div>
             
+            <div className="excel-export-actions" style={{ marginBottom: '12px' }}>
+              <ExcelExportButton
+                filename={'patient-appointment-history' + (historyModal.patient?.patientId ? '-' + historyModal.patient.patientId : '')}
+                rows={historyModal.appointments}
+                disabled={historyModal.loading}
+                columns={[
+                  ['Date', appointment => appointment.appointmentDate?.slice(0, 10)],
+                  ['Time', appointment => appointment.timeSlot],
+                  ['Patient', appointment => appointment.patientId?.fullName || historyModal.patient?.fullName],
+                  ['Patient ID', appointment => appointment.patientId?.patientId || historyModal.patient?.patientId],
+                  ['Seat', appointment => appointment.seatNumber],
+                  ['Reason', appointment => appointment.reason],
+                  ['Services', appointment => appointment.services],
+                  ['Packages', appointment => appointment.packages],
+                  ['Service / Package', appointment => !appointment.services && !appointment.packages ? appointment.serviceOrPackage : ''],
+                  ['Status', appointment => appointment.status],
+                ]}
+              />
+            </div>
             {historyModal.loading ? (
               <div style={{ textAlign: 'center', padding: '20px', color: '#64748b' }}><div className="global-loader-container"><div className="global-spinner"></div><div>Loading history...</div></div></div>
             ) : historyModal.appointments.length === 0 ? (
