@@ -24,6 +24,7 @@ import {
 import Modal from '../components/Modal';
 import ClockInCameraModal from '../components/ClockInCameraModal';
 import StatusDropdown from '../components/StatusDropdown';
+import DashboardIdeas from './DashboardIdeas';
 import './Dashboard.css';
 
 const isTaskDone = (status) => status === 'Done' || status === 'Completed';
@@ -387,7 +388,9 @@ const Dashboard = () => {
         
 
 
-        {/* Superadmin Dashboard */}
+      <DashboardIdeas />
+
+      {/* Superadmin Dashboard */}
       {user.role === 'superadmin' && (
         <div className="superadmin-dashboard-container">
           <div className="superadmin-top-row">

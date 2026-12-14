@@ -10,7 +10,6 @@ import MonthYearPicker from '../components/MonthYearPicker';
 import usePermissions from '../permissions/usePermissions';
 import MedicineStock from '../components/MedicineStock';
 import Medicines from './Medicines';
-import Treatments from './Treatments';
 import './PharmacyBills.css';
 
 const STATUS_OPTIONS = [
@@ -74,7 +73,7 @@ const emptyBillForm = () => ({
   paidFrom: ''
 });
 
-const PharmacyBills = () => {
+export default function PharmacyBills() {
   const API_URL = import.meta.env.VITE_API_BASE_URL;
   const authHeader = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
   const { can } = usePermissions();
@@ -529,22 +528,10 @@ const PharmacyBills = () => {
             <ClipboardListIcon size={16} />
             <span>Medicines</span>
           </button>
-          {perm('treatment-view') && <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'treatment'}
-            className={`pb-page-tab${activeTab === 'treatment' ? ' active' : ''}`}
-            onClick={() => setActiveTab('treatment')}
-          >
-            <ClipboardListIcon size={16} />
-            <span>Treatment</span>
-          </button>}
       </div>
 
       {activeTab === 'medicines' ? (
         <Medicines />
-      ) : activeTab === 'treatment' && perm('treatment-view') ? (
-        <Treatments />
       ) : activeTab === 'stock' && perm('stock-tracking') ? (
         <MedicineStock />
       ) : (
@@ -1244,19 +1231,6 @@ const PharmacyBills = () => {
           </div>
         );
       })()}
-    </div>
-  );
-};
-
-export default function PharmacyAccess() {
-  const { can } = usePermissions();
-  if (can('pharmacy-bills')) return <PharmacyBills />;
-  if (!can('pharmacy-bills:treatment-view')) return null;
-
-  return (
-    <div className="task-page-container pharmacy-page">
-      <div className="page-header"><h2>Treatment</h2></div>
-      <Treatments />
     </div>
   );
 }

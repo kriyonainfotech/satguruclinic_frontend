@@ -1,0 +1,28 @@
+.treatment-form {
+  display: grid;
+  gap: 12px;
+}
+
+.treatment-medicines {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.treatment-medicines li,
+.treatment-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.treatment-medicines li {
+  justify-content: space-between;
+}
+
+.treatment-actions {
+  justify-content: flex-end;
+}

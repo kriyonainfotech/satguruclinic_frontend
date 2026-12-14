@@ -32,6 +32,7 @@ import ExpenseJournal from './pages/ExpenseJournal';
 import DailyReport from './pages/DailyReport';
 import Complaints from './pages/Complaints';
 import PharmacyBills from './pages/PharmacyBills';
+import Treatments from './pages/Treatments';
 import Layout from './components/Layout';
 import RequireModule from './permissions/RequireModule';
 import { refreshPermissions } from './permissions/usePermissions';
@@ -98,6 +99,7 @@ function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/login" element={!isAuthenticated ? <Login loginType="Superadmin" /> : <Navigate to="/" />} />
+        <Route path="/superadmin/login" element={<Navigate to="/login" replace />} />
         <Route path="/admin/login" element={!isAuthenticated ? <Login loginType="Admin" /> : <Navigate to="/" />} />
         <Route path="/team/login" element={!isAuthenticated ? <Login loginType="Team" /> : <Navigate to="/" />} />
         
@@ -167,7 +169,10 @@ function App() {
           isAuthenticated ? <RequireModule module="complaints"><Layout><Complaints /></Layout></RequireModule> : <Navigate to="/login" />
         } />
         <Route path="/pharmacy-bills" element={
-          isAuthenticated ? <RequireModule module="pharmacy-bills" alternative="pharmacy-bills:treatment-view"><Layout><PharmacyBills /></Layout></RequireModule> : <Navigate to="/login" />
+          isAuthenticated ? <RequireModule module="pharmacy-bills" redirectTo="/treatments"><Layout><PharmacyBills /></Layout></RequireModule> : <Navigate to="/login" />
+        } />
+        <Route path="/treatments" element={
+          isAuthenticated ? <Layout><Treatments /></Layout> : <Navigate to="/login" />
         } />
         <Route path="/attendance" element={
           isAuthenticated ? <RequireModule module="attendance"><Layout><Attendance /></Layout></RequireModule> : <Navigate to="/login" />

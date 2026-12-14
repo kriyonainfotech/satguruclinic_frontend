@@ -76,7 +76,6 @@ const RolePermissionsCard = ({ onMessage }) => {
     const resolve = (key) => {
         if (userOverride && typeof userOverride.modules[key] === 'boolean') return userOverride.modules[key];
         if (roleOverride && typeof roleOverride.modules[key] === 'boolean') return roleOverride.modules[key];
-        if (key === 'pharmacy-bills:treatment-add') return resolve('pharmacy-bills:create');
         const p = PERMISSION_KEYS.find(x => x.key === key);
         return !!p.defaults[role];
     };

@@ -9,6 +9,216 @@
   box-sizing: border-box;
 }
 
+.dashboard-ideas {
+  --ideas-border: #e2e8f0;
+  --ideas-surface: #ffffff;
+  --ideas-list-surface: #f8fafc;
+  --ideas-text: #0f172a;
+  --ideas-muted: #475569;
+  --ideas-error: #b42318;
+  --ideas-control-border: #cbdbea;
+  --ideas-control-hover: #edf5fb;
+  margin-bottom: 12px;
+}
+
+.dashboard-ideas-actions {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--ideas-control-border);
+  border-radius: 10px;
+  background: var(--ideas-surface);
+  vertical-align: middle;
+}
+
+.dashboard-ideas-actions .dashboard-ideas-trigger {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-color);
+  font: inherit;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.dashboard-ideas-actions .dashboard-ideas-add {
+  gap: 8px;
+  padding: 0 12px 0 8px;
+  border-radius: 9px 0 0 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dashboard-ideas-add-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--ideas-control-hover);
+}
+
+.dashboard-ideas-actions .dashboard-ideas-view {
+  min-width: 40px;
+  border-inline-start: 1px solid var(--ideas-control-border);
+  border-radius: 0 9px 9px 0;
+}
+
+.dashboard-ideas-actions .dashboard-ideas-trigger:hover {
+  background: var(--ideas-control-hover);
+}
+
+.dashboard-ideas-actions .dashboard-ideas-trigger:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -3px;
+}
+
+.dashboard-ideas-status {
+  margin-inline-start: 8px;
+  color: var(--ideas-muted);
+  font-size: 13px;
+}
+
+.dashboard-ideas-content {
+  padding: 16px 20px 20px;
+  color: var(--ideas-text);
+}
+
+.dashboard-ideas-form {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.dashboard-ideas-form label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dashboard-ideas-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--ideas-border);
+  border-radius: 8px;
+  resize: vertical;
+  background: var(--ideas-surface);
+  color: var(--ideas-text);
+  font: inherit;
+}
+
+.dashboard-ideas-form textarea:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 1px;
+}
+
+.dashboard-ideas-form button {
+  justify-self: start;
+}
+
+.dashboard-ideas-saved {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ideas-list-surface);
+}
+
+.dashboard-ideas-saved p,
+.dashboard-ideas-error {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.dashboard-ideas-error {
+  color: var(--ideas-error);
+}
+
+.dashboard-ideas-list {
+  max-height: min(360px, 55vh);
+  margin: 8px 0 0;
+  padding: 0 4px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.dashboard-ideas-list .dashboard-idea-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--ideas-border);
+}
+
+.dashboard-idea-body {
+  min-width: 0;
+}
+
+.dashboard-idea-edit {
+  flex: 1;
+  min-width: 0;
+}
+
+.dashboard-idea-controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.dashboard-idea-controls .dashboard-idea-icon,
+.dashboard-idea-controls .dashboard-idea-cancel {
+  display: inline-grid;
+  min-width: 30px;
+  min-height: 30px;
+  place-items: center;
+  padding: 0 6px;
+  border: 1px solid var(--ideas-border);
+  border-radius: 6px;
+  background: var(--ideas-surface);
+  color: var(--primary-color);
+  cursor: pointer;
+}
+
+.dashboard-idea-controls .dashboard-idea-delete {
+  color: var(--ideas-error);
+}
+
+.dashboard-idea-controls .dashboard-idea-icon:hover:not(:disabled),
+.dashboard-idea-controls .dashboard-idea-cancel:hover:not(:disabled) {
+  background: var(--ideas-list-surface);
+  border-color: var(--ideas-control-border);
+}
+
+.dashboard-idea-controls .dashboard-idea-icon:disabled,
+.dashboard-idea-controls .dashboard-idea-cancel:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.dashboard-ideas-list p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.dashboard-ideas-meta {
+  display: flex;
+  gap: 4px 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  color: var(--ideas-muted);
+  font-size: 11px;
+}
+
+.dashboard-ideas-list time {
+  color: var(--ideas-muted);
+  font-size: 11px;
+}
+
 /* Welcome Header Banner */
 .dashboard-welcome-bar {
   background: #ffffff;

@@ -30,6 +30,49 @@ const ChevronDownIcon = ({ size = 18 }) => (
     </svg>
 );
 
+function TaskProgress({ token, revision, showOwn, showStaff, date, month }) {
+    const [progress, setProgress] = useState(null);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        const controller = new AbortController();
+        setProgress(null);
+        setError('');
+        axios.get(import.meta.env.VITE_API_BASE_URL + '/daily-reports/task-progress', {
+            params: date ? { date } : { month: month || undefined },
+            headers: { Authorization: 'Bearer ' + token },
+            signal: controller.signal
+        }).then(({ data }) => {
+            if (!controller.signal.aborted) setProgress(data);
+        }).catch(requestError => {
+            if (!controller.signal.aborted) {
+                setError(requestError.response?.data?.message || 'Unable to load task progress');
+            }
+        });
+        return () => controller.abort();
+    }, [token, date, month, revision, showOwn, showStaff]);
+
+    if (error) return <p role="alert">{error}</p>;
+
+    const cards = [
+        { visible: showOwn, label: 'My Tasks (Completed / Total)', totals: progress?.own },
+        { visible: showStaff, label: 'All Staff Tasks (Completed / Total)', totals: progress?.staff }
+    ];
+
+    return (
+        <section className="report-summary-chips" aria-label="Task progress from submitted reports" aria-live="polite">
+            {cards.filter(card => card.visible).map(({ label, totals }) => (
+                <div className="report-chip" key={label}>
+                    <div className="report-chip-label">{label}</div>
+                    <div className="report-chip-val">
+                        {totals ? <>{totals.completed} / {totals.total}</> : 'Loading...'}
+                    </div>
+                </div>
+            ))}
+        </section>
+    );
+}
+
 export default function DailyReport() {
     const API_URL = import.meta.env.VITE_API_BASE_URL;
     const token = localStorage.getItem('token');
@@ -39,10 +82,28 @@ export default function DailyReport() {
     const perm = (action) => can('daily-reports:' + action);
     const canSeeSection = (section) => perm('section-' + section);
     const canSeeFollowupCalls = perm('calling-followup');
+    const canSeeGpFollowupCalls = perm('calling-gp-followup');
+    const canSeeOwnTaskProgress = perm('task-progress-own');
+    const canSeeStaffTaskProgress = perm('task-progress-staff');
+    const canSeeTaskManagement = canSeeSection('taskManagement');
+    const taskCountFields = [
+        {
+            visible: canSeeTaskManagement || canSeeOwnTaskProgress,
+            label: canSeeOwnTaskProgress ? 'My Tasks' : 'Tasks Overview',
+            completed: 'completedTasks',
+            total: 'totalTasks'
+        },
+        {
+            visible: canSeeStaffTaskProgress,
+            label: 'All Staff Tasks',
+            completed: 'staffTasksCompleted',
+            total: 'staffTasksTotal'
+        }
+    ].filter(field => field.visible);
     const canSeeSSeriesCalls = perm('calling-s-series');
     const canSeeGoogleReviews = perm('calling-google-review');
     const canSeeCallingLeads = canSeeSection('callingLeads');
-    const showCallingSection = canSeeCallingLeads || canSeeFollowupCalls || canSeeSSeriesCalls || canSeeGoogleReviews;
+    const showCallingSection = canSeeCallingLeads || canSeeFollowupCalls || canSeeGpFollowupCalls || canSeeSSeriesCalls || canSeeGoogleReviews;
     const visiblePoints = operationPoints.filter(({ key }) => perm('point-' + key));
     const myId = currentUser.id || currentUser._id;
     // Apni report = 'submit', kisi aur ki report = 'edit'
@@ -62,6 +123,11 @@ export default function DailyReport() {
     const [filterUserId, setFilterUserId] = useState('');
     const [activeRoleFilter, setActiveRoleFilter] = useState('All Roles');
     const [searchQuery, setSearchQuery] = useState('');
+    const reportMonth = filterYear && filterMonth ? filterYear + '-' + filterMonth : filterYear;
+
+    const [taskProgressRevision, setTaskProgressRevision] = useState(0);
+    const showTaskProgress = canSeeOwnTaskProgress || canSeeStaffTaskProgress;
+    const taskProgressProps = { token, revision: taskProgressRevision, showOwn: canSeeOwnTaskProgress, showStaff: canSeeStaffTaskProgress };
     
     // Pagination
     const [currentPage, setCurrentPage] = useState(1);
@@ -128,6 +194,8 @@ export default function DailyReport() {
             totalLeads: '',
             todayLeads: '',
             followupCalls: '',
+            gpFollowupCallsDone: '',
+            gpFollowupCallsTotal: '',
             sSeriesCalls: '',
             convertedLeadsTotal: '',
             convertedLeadsToday: '',
@@ -150,6 +218,8 @@ export default function DailyReport() {
         taskManagement: {
             totalTasks: '',
             completedTasks: '',
+            staffTasksCompleted: '',
+            staffTasksTotal: '',
             taskSheetSubmitted: 'No',
             softwareMessagesTotal: '',
             softwareMessagesDone: '',
@@ -294,14 +364,7 @@ export default function DailyReport() {
     const fetchAllReports = async () => {
         try {
             setLoadingReports(true);
-            const params = {};
-            if (filterDate) {
-                params.date = filterDate;
-            } else if (filterYear && filterMonth) {
-                params.month = `${filterYear}-${filterMonth}`;
-            } else if (filterYear) {
-                params.month = filterYear;
-            }
+            const params = filterDate ? { date: filterDate } : { month: reportMonth || undefined };
 
             if (filterUserId) {
                 params.userId = filterUserId;
@@ -356,6 +419,7 @@ export default function DailyReport() {
                 setIsFormModalOpen(false);
             }, 800);
             fetchAllReports();
+            setTaskProgressRevision(revision => revision + 1);
         } catch (err) {
             console.error('Error saving report:', err);
             alert(err.response?.data?.message || 'Failed to save daily report');
@@ -372,6 +436,7 @@ export default function DailyReport() {
                     headers: { Authorization: `Bearer ${token}` }
                 });
                 fetchAllReports();
+                setTaskProgressRevision(revision => revision + 1);
             } catch (err) {
                 console.error('Error deleting report:', err);
                 alert('Failed to delete report');
@@ -479,6 +544,10 @@ export default function DailyReport() {
                       ...(canSeeSection('callingLeads') ? [['Calls done', record => record.callingLeads?.totalCallingDone ?? record.callingLeads?.todayCalling ?? 0]] : []),
                       ...(canSeeSection('taskManagement') ? [['Tasks done', record => record.taskManagement?.completedTasks || 0]] : []),
                       ...(canSeeSection('patientDetails') ? [['Patients seen', record => record.patientDetails?.todayDonePatients || 0]] : []),
+                      ...(canSeeGpFollowupCalls ? [
+                        ['GP Follow-up Calls Completed', record => record.callingLeads?.gpFollowupCallsDone ?? ''],
+                        ['GP Follow-up Calls Total', record => record.callingLeads?.gpFollowupCallsTotal ?? ''],
+                      ] : []),
                       ...(canSeeGoogleReviews ? [['Google reviews', record => record.callingLeads?.googleReviewsDone || 0]] : []),
                     ]} />
                     {!isPrivileged && perm('submit') && (
@@ -698,6 +767,10 @@ export default function DailyReport() {
                     </button>
                 )}
             </div>
+
+            {showTaskProgress && (
+                <TaskProgress {...taskProgressProps} date={filterDate} month={reportMonth} />
+            )}
 
             {/* Reports Overview Table Card */}
             <div className="report-table-card payments-table-card">
@@ -1157,6 +1230,14 @@ export default function DailyReport() {
                                                 <span className="view-cell-val">{viewingReportModal.callingLeads?.followupCalls || 0}</span>
                                             </div>
                                         )}
+                                        {canSeeGpFollowupCalls && (
+                                            <div className="view-cell">
+                                                <span className="view-cell-label">GP Follow-up Calls (Completed / Total)</span>
+                                                <span className="view-cell-val">
+                                                    {viewingReportModal.callingLeads?.gpFollowupCallsDone ?? '\u2014'} / {viewingReportModal.callingLeads?.gpFollowupCallsTotal ?? '\u2014'}
+                                                </span>
+                                            </div>
+                                        )}
                                         {canSeeSSeriesCalls && (
                                             <div className="view-cell">
                                                 <span className="view-cell-label">S Series Calls</span>
@@ -1213,30 +1294,38 @@ export default function DailyReport() {
                             )}
 
                             {/* 6. Task Management (Target vs Done) */}
-                            {canSeeSection('taskManagement') && (
+                            {taskCountFields.length > 0 && (
                                 <div className="view-report-section">
                                     <div className="view-section-header" style={{ color: '#0284c7' }}>
                                         <span>6. Task Management (Target vs Done)</span>
                                     </div>
                                     <div className="view-compact-grid">
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Tasks (Completed / Total)</span>
-                                            <span className="view-cell-val primary">{viewingReportModal.taskManagement?.completedTasks || 0} / {viewingReportModal.taskManagement?.totalTasks || 0}</span>
-                                        </div>
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Task Sheet Photo Submitted</span>
-                                            <span className="view-cell-val" style={{ color: viewingReportModal.taskManagement?.taskSheetSubmitted === 'Yes' ? '#16a34a' : '#64748b' }}>
-                                                {viewingReportModal.taskManagement?.taskSheetSubmitted || 'No'}
-                                            </span>
-                                        </div>
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Software Messages (Done / Target)</span>
-                                            <span className="view-cell-val">{viewingReportModal.taskManagement?.softwareMessagesDone || 0} / {viewingReportModal.taskManagement?.softwareMessagesTotal || 0}</span>
-                                        </div>
-                                        <div className="view-cell">
-                                            <span className="view-cell-label">Bill Payment (Done / Total)</span>
-                                            <span className="view-cell-val">{viewingReportModal.taskManagement?.billPaymentDone || 0} / {viewingReportModal.taskManagement?.billPaymentTotal || 0}</span>
-                                        </div>
+                                        {taskCountFields.map(({ label, completed, total }) => (
+                                            <div className="view-cell" key={completed}>
+                                                <span className="view-cell-label">{label} (Completed / Total)</span>
+                                                <span className="view-cell-val primary">
+                                                    {viewingReportModal.taskManagement?.[completed] ?? '\u2014'} / {viewingReportModal.taskManagement?.[total] ?? '\u2014'}
+                                                </span>
+                                            </div>
+                                        ))}
+                                        {canSeeTaskManagement && (
+                                            <>
+                                                <div className="view-cell">
+                                                    <span className="view-cell-label">Task Sheet Photo Submitted</span>
+                                                    <span className="view-cell-val" style={{ color: viewingReportModal.taskManagement?.taskSheetSubmitted === 'Yes' ? '#16a34a' : '#64748b' }}>
+                                                        {viewingReportModal.taskManagement?.taskSheetSubmitted || 'No'}
+                                                    </span>
+                                                </div>
+                                                <div className="view-cell">
+                                                    <span className="view-cell-label">Software Messages (Done / Target)</span>
+                                                    <span className="view-cell-val">{viewingReportModal.taskManagement?.softwareMessagesDone || 0} / {viewingReportModal.taskManagement?.softwareMessagesTotal || 0}</span>
+                                                </div>
+                                                <div className="view-cell">
+                                                    <span className="view-cell-label">Bill Payment (Done / Total)</span>
+                                                    <span className="view-cell-val">{viewingReportModal.taskManagement?.billPaymentDone || 0} / {viewingReportModal.taskManagement?.billPaymentTotal || 0}</span>
+                                                </div>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             )}
@@ -1845,6 +1934,33 @@ export default function DailyReport() {
                                                     />
                                                 </div>
                                             )}
+                                            {canSeeGpFollowupCalls && (
+                                                <div className="report-field-group">
+                                                    <span className="report-field-label">
+                                                        <span>GP Follow-up Calls</span>
+                                                        <span className="report-field-sublabel">Completed / Total</span>
+                                                    </span>
+                                                    <div className="report-dual-input">
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            aria-label="GP follow-up calls completed"
+                                                            placeholder="Completed"
+                                                            value={formData.callingLeads.gpFollowupCallsDone ?? ''}
+                                                            onChange={(e) => handleNestedChange('callingLeads', 'gpFollowupCallsDone', e.target.value)}
+                                                        />
+                                                        <span className="report-dual-separator">/</span>
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            aria-label="GP follow-up calls total"
+                                                            placeholder="Total"
+                                                            value={formData.callingLeads.gpFollowupCallsTotal ?? ''}
+                                                            onChange={(e) => handleNestedChange('callingLeads', 'gpFollowupCallsTotal', e.target.value)}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            )}
                                             {canSeeSSeriesCalls && (
                                                 <div className="report-field-group">
                                                     <label className="report-field-label">S Series Calls</label>
@@ -1995,7 +2111,7 @@ export default function DailyReport() {
                         )}
 
                         {/* 6. TASK MANAGEMENT */}
-                        {canSeeSection('taskManagement') && (
+                        {taskCountFields.length > 0 && (
                             <div className={`report-accordion-card ${openSections[6] ? 'open' : ''}`}>
                                 <div className="report-accordion-header" onClick={() => toggleSection(6)}>
                                     <div className="report-accordion-title">
@@ -2009,87 +2125,97 @@ export default function DailyReport() {
                                 {openSections[6] && (
                                     <div className="report-accordion-body">
                                         <div className="report-form-grid">
-                                            <div className="report-field-group">
-                                                <label className="report-field-label">
-                                                    <span>Tasks Overview</span>
-                                                    <span className="report-field-sublabel">Completed / Total</span>
-                                                </label>
-                                                <div className="report-dual-input">
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Completed"
-                                                        value={formData.taskManagement.completedTasks}
-                                                        onChange={(e) => handleNestedChange('taskManagement', 'completedTasks', e.target.value)}
-                                                    />
-                                                    <span className="report-dual-separator">/</span>
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Total"
-                                                        value={formData.taskManagement.totalTasks}
-                                                        onChange={(e) => handleNestedChange('taskManagement', 'totalTasks', e.target.value)}
-                                                    />
+                                            {taskCountFields.map(({ label, completed, total }) => (
+                                                <div className="report-field-group" key={completed}>
+                                                    <span className="report-field-label">
+                                                        <span>{label}</span>
+                                                        <span className="report-field-sublabel">Completed / Total</span>
+                                                    </span>
+                                                    <div className="report-dual-input">
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            aria-label={label + " completed"}
+                                                            placeholder="Completed"
+                                                            value={formData.taskManagement[completed] ?? ''}
+                                                            onChange={event => handleNestedChange('taskManagement', completed, event.target.value)}
+                                                        />
+                                                        <span className="report-dual-separator">/</span>
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            aria-label={label + " total"}
+                                                            placeholder="Total"
+                                                            value={formData.taskManagement[total] ?? ''}
+                                                            onChange={event => handleNestedChange('taskManagement', total, event.target.value)}
+                                                        />
+                                                    </div>
                                                 </div>
-                                            </div>
+                                            ))}
 
-                                            <div className="report-field-group">
-                                                <label className="report-field-label">Task Sheet Photo Submitted?</label>
-                                                <div className="report-toggle-group">
-                                                    {['Yes', 'No'].map(opt => (
-                                                        <button 
-                                                            key={opt}
-                                                            type="button" 
-                                                            className={`report-toggle-btn ${formData.taskManagement.taskSheetSubmitted === opt ? 'active' : ''}`}
-                                                            onClick={() => handleNestedChange('taskManagement', 'taskSheetSubmitted', opt)}
-                                                        >
-                                                            {opt}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
+                                            {canSeeTaskManagement && (
+                                                <>
+                                                    <div className="report-field-group">
+                                                        <label className="report-field-label">Task Sheet Photo Submitted?</label>
+                                                        <div className="report-toggle-group">
+                                                            {['Yes', 'No'].map(opt => (
+                                                                <button 
+                                                                    key={opt}
+                                                                    type="button" 
+                                                                    className={`report-toggle-btn ${formData.taskManagement.taskSheetSubmitted === opt ? 'active' : ''}`}
+                                                                    onClick={() => handleNestedChange('taskManagement', 'taskSheetSubmitted', opt)}
+                                                                >
+                                                                    {opt}
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    </div>
 
-                                            <div className="report-field-group">
-                                                <label className="report-field-label">
-                                                    <span>Software Messages</span>
-                                                    <span className="report-field-sublabel">Done / Target</span>
-                                                </label>
-                                                <div className="report-dual-input">
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Done"
-                                                        value={formData.taskManagement.softwareMessagesDone}
-                                                        onChange={(e) => handleNestedChange('taskManagement', 'softwareMessagesDone', e.target.value)}
-                                                    />
-                                                    <span className="report-dual-separator">/</span>
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Target"
-                                                        value={formData.taskManagement.softwareMessagesTotal}
-                                                        onChange={(e) => handleNestedChange('taskManagement', 'softwareMessagesTotal', e.target.value)}
-                                                    />
-                                                </div>
-                                            </div>
+                                                    <div className="report-field-group">
+                                                        <label className="report-field-label">
+                                                            <span>Software Messages</span>
+                                                            <span className="report-field-sublabel">Done / Target</span>
+                                                        </label>
+                                                        <div className="report-dual-input">
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Done"
+                                                                value={formData.taskManagement.softwareMessagesDone}
+                                                                onChange={(e) => handleNestedChange('taskManagement', 'softwareMessagesDone', e.target.value)}
+                                                            />
+                                                            <span className="report-dual-separator">/</span>
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Target"
+                                                                value={formData.taskManagement.softwareMessagesTotal}
+                                                                onChange={(e) => handleNestedChange('taskManagement', 'softwareMessagesTotal', e.target.value)}
+                                                            />
+                                                        </div>
+                                                    </div>
 
-                                            <div className="report-field-group">
-                                                <label className="report-field-label">
-                                                    <span>Bill Payment Tasks</span>
-                                                    <span className="report-field-sublabel">Done / Total</span>
-                                                </label>
-                                                <div className="report-dual-input">
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Done"
-                                                        value={formData.taskManagement.billPaymentDone}
-                                                        onChange={(e) => handleNestedChange('taskManagement', 'billPaymentDone', e.target.value)}
-                                                    />
-                                                    <span className="report-dual-separator">/</span>
-                                                    <input 
-                                                        type="number" 
-                                                        placeholder="Total"
-                                                        value={formData.taskManagement.billPaymentTotal}
-                                                        onChange={(e) => handleNestedChange('taskManagement', 'billPaymentTotal', e.target.value)}
-                                                    />
-                                                </div>
-                                            </div>
+                                                    <div className="report-field-group">
+                                                        <label className="report-field-label">
+                                                            <span>Bill Payment Tasks</span>
+                                                            <span className="report-field-sublabel">Done / Total</span>
+                                                        </label>
+                                                        <div className="report-dual-input">
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Done"
+                                                                value={formData.taskManagement.billPaymentDone}
+                                                                onChange={(e) => handleNestedChange('taskManagement', 'billPaymentDone', e.target.value)}
+                                                            />
+                                                            <span className="report-dual-separator">/</span>
+                                                            <input 
+                                                                type="number" 
+                                                                placeholder="Total"
+                                                                value={formData.taskManagement.billPaymentTotal}
+                                                                onChange={(e) => handleNestedChange('taskManagement', 'billPaymentTotal', e.target.value)}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            )}
                                         </div>
                                     </div>
                                 )}

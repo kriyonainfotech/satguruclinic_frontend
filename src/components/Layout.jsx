@@ -5,6 +5,7 @@ import {
   LogoutIcon,
   XIcon,
   DashboardIcon,
+  ClipboardListIcon,
   SettingsIcon
 } from './Icons';
 import usePermissions, { clearPermissionsCache } from '../permissions/usePermissions';
@@ -116,14 +117,20 @@ const Layout = ({ children }) => {
               <span>Dashboard</span>
             </Link>
           </li>
-          {PERMISSION_MODULES.filter(m => m.path && (!m.roles || m.roles.includes(user.role))).filter(m => can(m.key) || (m.key === 'pharmacy-bills' && can('pharmacy-bills:treatment-view'))).map(m => {
+          <li className={location.pathname === '/treatments' ? 'active' : ''} onClick={closeMobileMenu}>
+            <Link to="/treatments">
+              <ClipboardListIcon size={14} />
+              <span>Treatment</span>
+            </Link>
+          </li>
+          {PERMISSION_MODULES.filter(m => m.path && (!m.roles || m.roles.includes(user.role))).filter(m => can(m.key)).map(m => {
             const Icon = m.icon;
             const isActive = m.isActive ? m.isActive(location.pathname) : location.pathname === m.path;
             return (
               <li key={m.key} className={isActive ? 'active' : ''} onClick={closeMobileMenu}>
                 <Link to={m.path}>
                   <Icon size={14} />
-                  <span>{m.key === 'pharmacy-bills' && !can(m.key) ? 'Treatment' : m.label}</span>
+                  <span>{m.label}</span>
                 </Link>
               </li>
             );

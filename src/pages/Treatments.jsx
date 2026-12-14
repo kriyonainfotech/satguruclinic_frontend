@@ -5,6 +5,7 @@ import CustomSelect from '../components/CustomSelect';
 import { EditIcon, PlusIcon, TrashIcon } from '../components/Icons';
 import usePermissions from '../permissions/usePermissions';
 import './ServicesAndPackages.css';
+import './Treatments.css';
 
 const apiUrl = import.meta.env.VITE_API_BASE_URL;
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
@@ -12,7 +13,6 @@ const errorMessage = (error, fallback) => error.response?.data?.message || fallb
 
 export default function Treatments() {
     const { can } = usePermissions();
-    const canAccessPharmacy = can('pharmacy-bills');
     const [treatments, setTreatments] = useState([]);
     const [medicines, setMedicines] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -26,7 +26,7 @@ export default function Treatments() {
         let active = true;
         Promise.all([
             axios.get(`${apiUrl}/treatments`, auth()),
-            canAccessPharmacy ? axios.get(`${apiUrl}/medicines`, auth()) : { data: [] }
+            axios.get(`${apiUrl}/medicines`, auth())
         ]).then(([treatmentResponse, medicineResponse]) => {
             if (!active) return;
             setTreatments(treatmentResponse.data);
@@ -37,7 +37,7 @@ export default function Treatments() {
             if (active) setLoading(false);
         });
         return () => { active = false; };
-    }, [canAccessPharmacy]);
+    }, []);
 
     const openTreatment = (treatment) => {
         setFormError('');
@@ -111,13 +111,12 @@ export default function Treatments() {
         .sort((a, b) => a.label.localeCompare(b.label));
 
     return (
-        <section aria-label="Treatment">
-            <div className="sp-controls-bar pb-treatment-toolbar">
-                {can('pharmacy-bills:treatment-add') && (
-                    <button type="button" className="sp-add-btn" onClick={() => openTreatment()} disabled={loading || busy}>
-                        <PlusIcon size={16} /> Add Treatment
-                    </button>
-                )}
+        <section className="task-page-container" aria-labelledby="treatment-heading">
+            <div className="page-header">
+                <h2 id="treatment-heading">Treatment</h2>
+                <button type="button" className="sp-add-btn" onClick={() => openTreatment()} disabled={loading || busy}>
+                    <PlusIcon size={16} /> Add Treatment
+                </button>
             </div>
             {listError && <p role="alert">{listError}</p>}
             {loading && <p role="status">Loading treatments…</p>}
@@ -150,14 +149,14 @@ export default function Treatments() {
             </div>
             {draft && (
                 <Modal isOpen onClose={() => { if (!busy) setDraft(null); }} title={draft._id ? 'Edit Treatment' : 'Add Treatment'}>
-                    <form className="pb-treatment-form" onSubmit={saveTreatment}>
+                    <form className="treatment-form" onSubmit={saveTreatment}>
                         <label htmlFor="treatment-name">Treatment Name</label>
                         <input id="treatment-name" className="holiday-input" value={draft.name} required disabled={busy}
                             onChange={event => setDraft({ ...draft, name: event.target.value })} />
                         <CustomSelect value="" options={options} placeholder="Select existing medicine" disabled={busy}
                             onChange={id => selectMedicine(medicines.find(medicine => medicine._id === id))} />
                         {draft.medicines.length > 0 && (
-                            <ul className="pb-treatment-medicines">
+                            <ul className="treatment-medicines">
                                 {draft.medicines.map(item => (
                                     <li key={item.medicine}>
                                         <span>{medicineName(item)}</span>
@@ -181,7 +180,7 @@ export default function Treatments() {
                                 <label htmlFor="treatment-new-medicine">New Medicine Name</label>
                                 <input id="treatment-new-medicine" className="holiday-input" value={newMedicine} disabled={busy}
                                     onChange={event => setNewMedicine(event.target.value)} />
-                                <div className="pb-treatment-actions">
+                                <div className="treatment-actions">
                                     <button type="button" className="holiday-btn-cancel" disabled={busy} onClick={() => { setNewMedicine(null); setFormError(''); }}>
                                         Cancel
                                     </button>
@@ -192,7 +191,7 @@ export default function Treatments() {
                             </>
                         ))}
                         {formError && <p role="alert">{formError}</p>}
-                        <div className="pb-treatment-actions">
+                        <div className="treatment-actions">
                             <button type="button" className="holiday-btn-cancel" disabled={busy} onClick={() => setDraft(null)}>Cancel</button>
                             <button type="submit" className="holiday-btn-submit" disabled={busy || !draft.name.trim() || newMedicine !== null}>
                                 Save Treatment
