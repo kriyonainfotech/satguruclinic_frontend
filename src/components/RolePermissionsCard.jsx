@@ -100,13 +100,29 @@ const RolePermissionsCard = ({ onMessage }) => {
         setSaving(true);
         try {
             const { data: saved } = await axios.put(`${API_URL}/permissions`, { role, userId, modules: draft }, authHeader());
-            if (PERMISSION_KEYS.some(({ key }) => draft[key] !== resolve(key) && saved.modules?.[key] !== draft[key])) {
+            const getRoleDefaultVal = (key) => {
+                if (roleOverride && typeof roleOverride.modules[key] === 'boolean') return roleOverride.modules[key];
+                const p = PERMISSION_KEYS.find(x => x.key === key);
+                return !!p.defaults[role];
+            };
+            const expectedVal = (key) => {
+                if (typeof saved.modules?.[key] === 'boolean') return saved.modules[key];
+                return userId ? getRoleDefaultVal(key) : undefined;
+            };
+            if (PERMISSION_KEYS.some(({ key }) => draft[key] !== resolve(key) && expectedVal(key) !== draft[key])) {
                 throw new Error('The backend did not save all changes. Check that it is running the latest version.');
             }
-            setOverrides(current => [
-                ...current.filter(item => item.role !== role || (item.userId || '') !== userId),
-                saved
-            ]);
+            if (!userId) {
+                // Backend changed keys ko custom user overrides se bhi sync karta hai, isliye fresh list load karo
+                await fetchOverrides();
+            } else if (saved.deleted || Object.keys(saved.modules || {}).length === 0) {
+                setOverrides(current => current.filter(item => item.role !== role || (item.userId || '') !== userId));
+            } else {
+                setOverrides(current => [
+                    ...current.filter(item => item.role !== role || (item.userId || '') !== userId),
+                    saved
+                ]);
+            }
             setPopup(null);
             onMessage(`${targetName} permissions saved successfully`, 'success');
         } catch (err) {
@@ -193,7 +209,7 @@ const RolePermissionsCard = ({ onMessage }) => {
                     ? (userOverride
                         ? `${selectedUser.name} has custom permissions.`
                         : `${selectedUser.name} is using the ${role} default. Saving will create custom permissions for ${selectedUser.name}.`)
-                    : `Applies to every ${role} member without custom permissions. Superadmin always sees everything.`}
+                    : `Changes saved here apply to every ${role} member (including members with custom permissions). Superadmin always sees everything.`}
             </p>
 
             <div className="perm-grid">
