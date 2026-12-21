@@ -47,6 +47,12 @@ button.custom-select-trigger.disabled {
   color: #64748b !important;
 }
 
+.custom-select-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .custom-select-chevron {
   flex-shrink: 0;
   color: #64748b;
@@ -83,6 +89,11 @@ button.custom-select-trigger.disabled {
   background-color: #eff6ff;
   color: #0f4a8a !important;
   font-weight: 600;
+}
+
+.custom-select-option.active, .custom-select-option:hover {
+  background-color: #eff6ff;
+  outline: 1px solid #bfdbfe;
 }
 
 .custom-select-label {

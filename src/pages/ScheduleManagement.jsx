@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import FullCalendar from '../components/FullCalendar';
 import CustomSelect from '../components/CustomSelect';
 import CustomTimePicker from '../components/CustomTimePicker';
@@ -6,11 +6,15 @@ import CalendarPicker from '../components/CalendarPicker';
 import { CalendarIcon, UsersIcon, ClipboardListIcon, VideoIcon, PlusIcon, EditIcon, TrashIcon } from '../components/Icons';
 import axios from 'axios';
 import usePermissions from '../permissions/usePermissions';
+import calendarEventDate from '../utils/calendarEventDate';
 import './ScheduleManagement.css';
 
 const ScheduleManagement = () => {
   const { can } = usePermissions();
+  const canManageSchedule = can('schedule-management');
   const perm = (action) => can('schedule-management:' + action);
+  const canSync = perm('google-sync');
+  const canChange = (action, event) => perm(action) && event.canManage !== false;
   
   const [activeTab, setActiveTab] = useState('all');
     const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
@@ -18,6 +22,7 @@ const ScheduleManagement = () => {
   const [isSynced, setIsSynced] = useState(false);
   const [events, setEvents] = useState([]);
     const filteredEvents = events.filter(ev => { 
+    if (!canManageSchedule) return ev.sharedMeeting;
     if(activeTab === 'all') return true;
     if(activeTab === 'meetings') return ev.summary?.includes('[Meeting]') || (!ev.summary?.includes('[Task]') && !ev.summary?.includes('[Event]')); 
     if(activeTab === 'tasks') return ev.summary?.includes('[Task]'); 
@@ -25,6 +30,8 @@ const ScheduleManagement = () => {
     return true; 
 });
   const [loading, setLoading] = useState(true);
+  const [eventsError, setEventsError] = useState('');
+  const eventRequest = useRef(0);
     const [selectedDateView, setSelectedDateView] = useState(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
     const detailsRef = React.useRef(null);
     const [editEventId, setEditEventId] = useState(null);
@@ -39,44 +46,53 @@ const ScheduleManagement = () => {
   const [startTime, setStartTime] = useState('09:00 AM');
   const [endTime, setEndTime] = useState('10:00 AM');
 
-  const fetchSyncStatus = async () => {
+  const fetchSyncStatus = useCallback(async () => {
     try {
       const token = localStorage.getItem('token');
       const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/calendar/sync-status`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setIsSynced(res.data.isSynced);
-      fetchEvents();
     } catch (err) {
       console.error(err);
-      fetchEvents();
     }
-  };
+  }, []);
 
-  const fetchEvents = async () => {
+  const fetchEvents = useCallback(async () => {
+    const request = ++eventRequest.current;
     try {
       const token = localStorage.getItem('token');
       const res = await axios.get(`${import.meta.env.VITE_API_BASE_URL}/calendar/events?_t=${new Date().getTime()}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
+      if (request !== eventRequest.current) return;
       setEvents(res.data);
-      setLoading(false);
+      setEventsError('');
     } catch (err) {
+      if (request !== eventRequest.current) return;
       console.error(err);
-      setLoading(false);
+      setEventsError('Could not load the calendar.');
+    } finally {
+      if (request === eventRequest.current) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchSyncStatus();
-    
-    // Check if we just returned from OAuth success
+    const initialLoad = window.setTimeout(() => {
+      fetchEvents();
+      if (canSync) fetchSyncStatus();
+    }, 0);
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('sync') === 'success') {
       window.history.replaceState({}, document.title, window.location.pathname);
-      fetchSyncStatus();
     }
-  }, []);
+    window.addEventListener('focus', fetchEvents);
+    return () => {
+      window.clearTimeout(initialLoad);
+      eventRequest.current += 1;
+      window.removeEventListener('focus', fetchEvents);
+    };
+  }, [canManageSchedule, canSync, fetchEvents, fetchSyncStatus]);
 
   
   const handleDisconnectClick = async () => {
@@ -87,8 +103,8 @@ const ScheduleManagement = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
       setIsSynced(false);
-      setEvents([]);
-    } catch (err) {
+      fetchEvents();
+    } catch {
       alert('Error disconnecting Google Calendar');
     }
   };
@@ -100,7 +116,7 @@ const ScheduleManagement = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
       window.location.href = res.data.url;
-    } catch (err) {
+    } catch {
       alert('Error initiating Google Sync');
     }
   };
@@ -112,7 +128,7 @@ const ScheduleManagement = () => {
             const token = localStorage.getItem('token');
             await axios.delete(`${import.meta.env.VITE_API_BASE_URL}/calendar/events/${id}`, { headers: { Authorization: `Bearer ${token}` } });
             fetchEvents();
-        } catch(err) {
+        } catch {
             alert('Error deleting event');
         }
     };
@@ -137,8 +153,7 @@ const ScheduleManagement = () => {
   const handleEditEvent = (ev) => {
         setEditEventId(ev.id);
         setTitle(ev.summary ? ev.summary.replace(/\[(Meeting|Task|Event)\]\s*/, '') : '');
-        const evStart = ev.start?.dateTime || ev.start?.date;
-        setEventDate(evStart ? evStart.substring(0, 10) : selectedDateView);
+        setEventDate(calendarEventDate(ev) || selectedDateView);
         if(ev.start?.dateTime) {
             const startD = new Date(ev.start.dateTime);
             const endD = ev.end?.dateTime ? new Date(ev.end.dateTime) : new Date(startD.getTime() + 60 * 60 * 1000);
@@ -254,7 +269,7 @@ const ScheduleManagement = () => {
             </div>
           </div>
 
-          <div className="schedule-custom-tabs" style={{ width: 'auto' }}>
+          {canManageSchedule && <div className="schedule-custom-tabs" style={{ width: 'auto' }}>
             <button className={`sch-tab ${activeTab === 'all' ? 'sch-tab-active' : ''}`} onClick={() => setActiveTab('all')}>
               All
             </button>
@@ -267,12 +282,12 @@ const ScheduleManagement = () => {
             <button className={`sch-tab ${activeTab === 'events' ? 'sch-tab-active' : ''}`} onClick={() => setActiveTab('events')}>
               <UsersIcon size={16} /> Events
             </button>
-          </div>
+          </div>}
         </div>
         
         
         <div className="crm-card-body" style={{ padding: '24px' }}>
-          {!isSynced && (
+          {canSync && !isSynced && (
             <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'flex-end' }}>
                <div style={{ color: '#ef4444', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', background: '#fef2f2', padding: '6px 12px', borderRadius: '4px', border: '1px solid #fee2e2' }}>
                   <CalendarIcon size={16} /> 
@@ -280,6 +295,8 @@ const ScheduleManagement = () => {
                </div>
             </div>
           )}
+          {loading && <p role="status">Loading calendar…</p>}
+          {eventsError && <p role="alert">{eventsError} <button type="button" className="crm-btn crm-btn-outline" onClick={fetchEvents}>Retry</button></p>}
           <FullCalendar
             events={filteredEvents}
             onDateClick={(date) => {
@@ -297,13 +314,10 @@ const ScheduleManagement = () => {
             <div ref={detailsRef} style={{ marginTop: '24px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '20px' }}>
               <h3 className="schedule-bottom-title" style={{ margin: '0 0 16px 0', color: '#0f172a', fontSize: '16px' }}>Schedule for {new Date(selectedDateView).toLocaleDateString()}</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {filteredEvents.filter(ev => {
-                  const evStart = ev.start?.dateTime || ev.start?.date;
-                  return evStart && evStart.startsWith(selectedDateView);
-                }).map((ev, idx) => {
+                {filteredEvents.filter(ev => calendarEventDate(ev) === selectedDateView).map(ev => {
                   const isNative = !ev.summary?.includes('[Meeting]') && !ev.summary?.includes('[Task]') && !ev.summary?.includes('[Event]');
                   return (
-                  <div key={idx} onClick={() => { setSelectedEvent(ev); setShowDetailModal(true); }} className="schedule-list-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', cursor: 'pointer' }}>
+                  <div key={ev.id} onClick={() => { setSelectedEvent(ev); setShowDetailModal(true); }} className="schedule-list-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', cursor: 'pointer' }}>
                     <div>
                       <div className="schedule-list-item-title" style={{ fontWeight: 600, color: '#1e293b', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
     {ev.summary ? ev.summary.replace(/\[(Meeting|Task|Event)\]\s*/, '') : '(No Title)'}
@@ -317,14 +331,11 @@ const ScheduleManagement = () => {
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: '8px' }}>
-                       {perm('edit') && <button className="sch-action-btn" onClick={(e) => { e.stopPropagation(); handleEditEvent(ev); }} style={{ padding: '6px 12px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '4px', cursor: 'pointer', fontSize: '13px', color: '#334155', display: 'flex', alignItems: 'center', gap: '6px' }}><EditIcon size={14} /> <span className="action-text">Edit</span></button>}
-                       {perm('delete') && <button className="sch-action-btn" onClick={(e) => { e.stopPropagation(); handleDeleteEvent(ev.id); }} style={{ padding: '6px 12px', background: '#fee2e2', border: '1px solid #f87171', borderRadius: '4px', cursor: 'pointer', fontSize: '13px', color: '#ef4444', display: 'flex', alignItems: 'center', gap: '6px' }}><TrashIcon size={14} /> <span className="action-text">Delete</span></button>}
+                       {canChange('edit', ev) && <button className="sch-action-btn" onClick={(e) => { e.stopPropagation(); handleEditEvent(ev); }} style={{ padding: '6px 12px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '4px', cursor: 'pointer', fontSize: '13px', color: '#334155', display: 'flex', alignItems: 'center', gap: '6px' }}><EditIcon size={14} /> <span className="action-text">Edit</span></button>}
+                       {canChange('delete', ev) && <button className="sch-action-btn" onClick={(e) => { e.stopPropagation(); handleDeleteEvent(ev.id); }} style={{ padding: '6px 12px', background: '#fee2e2', border: '1px solid #f87171', borderRadius: '4px', cursor: 'pointer', fontSize: '13px', color: '#ef4444', display: 'flex', alignItems: 'center', gap: '6px' }}><TrashIcon size={14} /> <span className="action-text">Delete</span></button>}
                     </div>
                   </div>); })}
-                {filteredEvents.filter(ev => {
-                  const evStart = ev.start?.dateTime || ev.start?.date;
-                  return evStart && evStart.startsWith(selectedDateView);
-                }).length === 0 && <div style={{ color: '#64748b', fontSize: '14px', fontStyle: 'italic' }}>No schedule for this date.</div>}
+                {filteredEvents.every(ev => calendarEventDate(ev) !== selectedDateView) && <div style={{ color: '#64748b', fontSize: '14px', fontStyle: 'italic' }}>No schedule for this date.</div>}
               </div>
             </div>
           )}
@@ -333,14 +344,16 @@ const ScheduleManagement = () => {
 
       </div>
 
-      {showModal && (
+      {showModal && perm(editEventId ? 'edit' : 'create') && (
         <div className="modal-overlay">
           <div className="modal-content" style={{ maxWidth: '500px' }}>
                         <div className="modal-header" style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '16px', marginBottom: '16px' }}>
-              <h2 style={{ color: '#0f172a', margin: 0 }}>Add New {(activeTab === 'meetings' || activeTab === 'all') ? 'Meeting' : activeTab === 'tasks' ? 'Task' : 'Event'}</h2>
+              <h2 style={{ color: '#0f172a', margin: 0 }}>{editEventId ? 'Edit' : 'Add New'} {(activeTab === 'meetings' || activeTab === 'all') ? 'Meeting' : activeTab === 'tasks' ? 'Task' : 'Event'}</h2>
               <button type="button" className="close-btn" style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', color: '#64748b' }} onClick={() => { setShowModal(false); setEditEventId(null); }}>&times;</button>
             </div>
             <form onSubmit={handleSubmit} className="modal-body">
+              {!editEventId && (activeTab === 'meetings' || activeTab === 'all') &&
+                <p className="schedule-meeting-visibility">This meeting will appear in Schedule Management for all signed-in users.</p>}
               <div className="form-group">
                 <label>Title</label>
                 <input type="text" className="form-control" value={title} onChange={e => setTitle(e.target.value)} placeholder="E.g. Team Meeting" required />
@@ -390,7 +403,7 @@ const ScheduleManagement = () => {
         </div>
       )}
     
-      {showDetailModal && selectedEvent && (
+      {showDetailModal && selectedEvent && (canManageSchedule || selectedEvent.sharedMeeting) && (
         <div className="modal-overlay">
           <div className="modal-content" style={{ maxWidth: '500px' }}>
             <div className="modal-header" style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: '16px', marginBottom: '16px' }}>
@@ -433,7 +446,7 @@ const ScheduleManagement = () => {
             </div>
             <div className="modal-footer" style={{ marginTop: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', gap: '8px' }}>
-                {perm('edit') && <button 
+                {canChange('edit', selectedEvent) && <button
                   type="button" 
                   className="sch-action-btn" 
                   onClick={() => { setShowDetailModal(false); handleEditEvent(selectedEvent); }} 
@@ -441,7 +454,7 @@ const ScheduleManagement = () => {
                 >
                   <EditIcon size={14} /> <span>Edit</span>
                 </button>}
-                {perm('delete') && <button 
+                {canChange('delete', selectedEvent) && <button
                   type="button" 
                   className="sch-action-btn" 
                   onClick={() => { setShowDetailModal(false); handleDeleteEvent(selectedEvent.id); }} 

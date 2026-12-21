@@ -1,18 +1,23 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import './CustomSelect.css';
 
 const CustomSelect = ({ id, value, onChange, options = [], placeholder = "Select...", disabled = false, style = {} }) => {
   const [open, setOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState({ top: 0, left: 0, width: 0 });
+  const [menuPos, setMenuPos] = useState({});
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [menuContainer, setMenuContainer] = useState(null);
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
+  const menuId = useId();
 
-  const current = options.find(o => o.value === value);
+  const selectedIndex = options.findIndex(option => option.value === value);
+  const current = options[selectedIndex];
+  const expanded = open && !disabled;
 
   // Close on outside click or scroll
   useEffect(() => {
-    if (!open) return;
+    if (!expanded) return;
     const handler = (e) => {
       if (
         triggerRef.current && !triggerRef.current.contains(e.target) &&
@@ -27,25 +32,41 @@ const CustomSelect = ({ id, value, onChange, options = [], placeholder = "Select
     };
     document.addEventListener('mousedown', handler);
     window.addEventListener('scroll', scrollHandler, true);
+    window.addEventListener('resize', scrollHandler);
     return () => {
       document.removeEventListener('mousedown', handler);
       window.removeEventListener('scroll', scrollHandler, true);
+      window.removeEventListener('resize', scrollHandler);
     };
-  }, [open]);
+  }, [expanded]);
 
-  
+  useEffect(() => {
+    if (!expanded || activeIndex < 0 || !menuRef.current) return;
+    const menu = menuRef.current;
+    const option = menu.children[activeIndex];
+    if (!option) return;
+    const top = option.offsetTop;
+    const bottom = top + option.offsetHeight;
+    if (top < menu.scrollTop) menu.scrollTop = top;
+    if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight;
+  }, [activeIndex, expanded]);
 
-  const handleToggle = () => {
-    if (disabled) return;
-    if (!open && triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      setMenuPos({
-        top: rect.bottom + window.scrollY + 4,
-        left: rect.left + window.scrollX,
-        width: rect.width,
-      });
-    }
-    setOpen(v => !v);
+  const openMenu = index => {
+    const trigger = triggerRef.current;
+    const rect = trigger.getBoundingClientRect();
+    const below = window.innerHeight - rect.bottom - 8;
+    const above = rect.top - 8;
+    const openAbove = below < 250 && above > below;
+    setMenuPos({
+      position: 'fixed',
+      ...(openAbove ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+      left: rect.left,
+      width: rect.width,
+      maxHeight: Math.min(250, Math.max(48, openAbove ? above : below)),
+    });
+    setMenuContainer(trigger.closest('dialog') || document.body);
+    setActiveIndex(index);
+    setOpen(true);
   };
 
   const handleSelect = (opt) => {
@@ -53,25 +74,49 @@ const CustomSelect = ({ id, value, onChange, options = [], placeholder = "Select
     if (opt.value !== value) onChange(opt.value);
   };
 
-  const menu = open ? (
+  const handleKeyDown = event => {
+    if (event.key === 'Tab') {
+      setOpen(false);
+      return;
+    }
+    if (event.key === 'Escape' && expanded) {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      return;
+    }
+    const lastIndex = options.length - 1;
+    if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) && lastIndex >= 0) {
+      event.preventDefault();
+      const previous = event.key === 'ArrowUp';
+      const edge = event.key === 'Home' ? 0 : event.key === 'End' ? lastIndex : null;
+      if (!expanded) openMenu(edge ?? (selectedIndex >= 0 ? selectedIndex : previous ? lastIndex : 0));
+      else setActiveIndex(index => edge ?? Math.max(0, Math.min(lastIndex, index + (previous ? -1 : 1))));
+      return;
+    }
+    if ((event.key === 'Enter' || event.key === ' ') && expanded && options[activeIndex]) {
+      event.preventDefault();
+      handleSelect(options[activeIndex]);
+    }
+  };
+
+  const menu = expanded ? (
     <div
       ref={menuRef}
       className="custom-select-menu"
-      style={{
-        position: 'absolute',
-        top: menuPos.top,
-        left: menuPos.left,
-        width: menuPos.width,
-      }}
+      id={menuId}
+      style={menuPos}
       role="listbox"
     >
-      {options.map(opt => (
+      {options.map((opt, index) => (
         <div
           key={opt.value}
+          id={menuId + '-' + index}
           role="option"
           aria-selected={opt.value === value}
-          className={`custom-select-option ${opt.value === value ? 'selected' : ''}`}
-          onMouseDown={(e) => { e.preventDefault(); handleSelect(opt); }}
+          className={`custom-select-option ${opt.value === value ? 'selected' : ''} ${index === activeIndex ? 'active' : ''}`}
+          onMouseDown={event => event.preventDefault()}
+          onClick={() => handleSelect(opt)}
         >
           <span className="custom-select-label">{opt.label}</span>
           {opt.value === value && (
@@ -93,21 +138,25 @@ const CustomSelect = ({ id, value, onChange, options = [], placeholder = "Select
         type="button"
         id={id}
         ref={triggerRef}
-        className={`custom-select-trigger ${open ? 'open' : ''} ${disabled ? 'disabled' : ''}`} style={{ backgroundColor: "#ffffff", color: "#1e293b", borderColor: "#cbd5e1" }}
-        onClick={handleToggle}
+        className={`custom-select-trigger ${expanded ? 'open' : ''} ${disabled ? 'disabled' : ''}`} style={{ backgroundColor: "#ffffff", color: "#1e293b", borderColor: "#cbd5e1" }}
+        onClick={() => expanded ? setOpen(false) : openMenu(Math.max(selectedIndex, 0))}
+        onKeyDown={handleKeyDown}
         disabled={disabled}
+        role="combobox"
         aria-haspopup="listbox"
-        aria-expanded={open}
+        aria-expanded={expanded}
+        aria-controls={expanded ? menuId : undefined}
+        aria-activedescendant={expanded && options[activeIndex] ? menuId + '-' + activeIndex : undefined}
       >
         <span className={`custom-select-trigger-label ${!current ? 'placeholder' : ''}`}>
           {current ? current.label : placeholder}
         </span>
-        <svg className={`custom-select-chevron ${open ? 'up' : ''}`} width="12" height="12" viewBox="0 0 12 12" fill="none">
+        <svg className={`custom-select-chevron ${expanded ? 'up' : ''}`} width="12" height="12" viewBox="0 0 12 12" fill="none">
           <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
         </svg>
       </button>
 
-      {createPortal(menu, document.body)}
+      {menu && menuContainer && createPortal(menu, menuContainer)}
     </div>
   );
 };

@@ -359,3 +359,8 @@
       gap: 8px !important;
   }
 }
+.schedule-meeting-visibility {
+  margin: 0 0 12px;
+  color: var(--primary-color, #144b79);
+  font-size: 13px;
+}

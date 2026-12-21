@@ -20,6 +20,7 @@ import MyRule from './pages/MyRule';
 import WebsiteSettings from './pages/WebsiteSettings';
 import Attendance from './pages/Attendance';
 import ChecklistTemplates from './pages/ChecklistTemplates';
+import RoutineChecklist from './pages/RoutineChecklist';
 import Payroll from './pages/Payroll';
 import CallLogs from './pages/CallLogs';
 import AdminCallLogs from './pages/AdminCallLogs';
@@ -159,6 +160,9 @@ function App() {
         <Route path="/my-rules" element={
           isAuthenticated ? <RequireModule module="my-workspace"><Layout><MyWorkspace /></Layout></RequireModule> : <Navigate to="/login" />
         } />
+        <Route path="/routine-checklist" element={
+          isAuthenticated ? <RequireModule module="routine-checklist"><Layout><RoutineChecklist /></Layout></RequireModule> : <Navigate to="/login" />
+        } />
         <Route path="/my-checklists" element={
           isAuthenticated ? <Navigate to="/tasks" replace /> : <Navigate to="/login" replace />
         } />
@@ -187,7 +191,7 @@ function App() {
           isAuthenticated ? <RequireModule module="payment-qr"><Layout><PaymentQR /></Layout></RequireModule> : <Navigate to="/login" />
         } />
         <Route path="/superadmin/schedule-management" element={
-          isAuthenticated ? <RequireModule module="schedule-management"><Layout><ScheduleManagement /></Layout></RequireModule> : <Navigate to="/login" />
+          isAuthenticated ? <Layout><ScheduleManagement /></Layout> : <Navigate to="/login" />
         } />
         <Route path="/holidays" element={
           isAuthenticated ? <RequireModule module="holidays"><Layout><HolidaysEvents /></Layout></RequireModule> : <Navigate to="/login" />

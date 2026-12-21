@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import moment from 'moment';
 import { EditIcon, TrashIcon } from './Icons';
+import calendarEventDate from '../utils/calendarEventDate';
 import './FullCalendar.css';
 
 const FullCalendar = ({ events = [], currentMonth, currentYear, onEventClick, onDateClick, onEditEvent, onDeleteEvent, selectedDate }) => {
@@ -37,11 +38,7 @@ const FullCalendar = ({ events = [], currentMonth, currentYear, onEventClick, on
           const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(currentDay).padStart(2, '0')}`;
           
           // Find events for this day
-          const dayEvents = events.filter(ev => {
-             const evStart = ev.start?.dateTime || ev.start?.date;
-             if (!evStart) return false;
-             return evStart.startsWith(dateStr);
-          });
+          const dayEvents = events.filter(event => calendarEventDate(event) === dateStr);
 
           week.push({ 
              day: currentDay, 
@@ -102,7 +99,7 @@ const FullCalendar = ({ events = [], currentMonth, currentYear, onEventClick, on
                            {(!ev.summary?.includes('[Meeting]') && !ev.summary?.includes('[Task]') && !ev.summary?.includes('[Event]')) && <span style={{ marginLeft: '4px', background: '#4285f4', color: 'white', borderRadius: '50%', width: '12px', height: '12px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '8px', fontWeight: 'bold' }}>G</span>}
                          </div>
                          <div className="fc-event-actions" style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
-                           {onEditEvent && (
+                             {onEditEvent && ev.canManage !== false && (
                              <button
                                type="button"
                                className="fc-event-action-btn fc-event-edit-btn"
@@ -115,7 +112,7 @@ const FullCalendar = ({ events = [], currentMonth, currentYear, onEventClick, on
                                <EditIcon size={11} />
                              </button>
                            )}
-                           {onDeleteEvent && (
+                           {onDeleteEvent && ev.canManage !== false && (
                              <button
                                type="button"
                                className="fc-event-action-btn fc-event-delete-btn"

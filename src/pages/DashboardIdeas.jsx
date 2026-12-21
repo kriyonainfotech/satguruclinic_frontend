@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { EditIcon, EyeIcon, PlusIcon, TagIcon, TrashIcon } from '../components/Icons';
+import { DownloadIcon, EditIcon, EyeIcon, PlusIcon, TagIcon, TrashIcon } from '../components/Icons';
 import Modal from '../components/Modal';
 import usePermissions from '../permissions/usePermissions';
 
@@ -24,6 +24,9 @@ export default function DashboardIdeas() {
   const [saveError, setSaveError] = useState('');
   const [editing, setEditing] = useState(null);
   const [changeError, setChangeError] = useState('');
+  const [downloading, setDownloading] = useState(false);
+  const [downloadStatus, setDownloadStatus] = useState('');
+  const [downloadError, setDownloadError] = useState('');
 
   useEffect(() => {
     if (mode !== 'view' || !allowed) return;
@@ -105,6 +108,8 @@ export default function DashboardIdeas() {
 
   const openIdeas = (event, nextMode) => {
     trigger.current = event.currentTarget;
+    setDownloadStatus('');
+    setDownloadError('');
     if (nextMode === 'view') {
       setLoading(true);
       setIdeas([]);
@@ -125,6 +130,29 @@ export default function DashboardIdeas() {
 
   const closeIdeas = () => {
     if (!saving) dismissIdeas();
+  };
+
+  const downloadIdeas = async () => {
+    if (downloading || saving) return;
+    setDownloading(true);
+    setSaved(false);
+    setDownloadStatus('');
+    setDownloadError('');
+    try {
+      const { data } = await axios.get(ideasUrl, {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      if (!data.length) {
+        setDownloadStatus('No ideas saved yet.');
+        return;
+      }
+      const { buildIdeasPdf } = await import('../utils/dashboardIdeasPdf');
+      buildIdeasPdf(data).save('Satguru-Clinic-Saved-Ideas.pdf');
+    } catch (error) {
+      setDownloadError(error.response?.data?.message || 'Could not download the ideas PDF. Try again.');
+    } finally {
+      setDownloading(false);
+    }
   };
 
   if (!allowed) return null;
@@ -151,8 +179,23 @@ export default function DashboardIdeas() {
         >
           <EyeIcon size={18} aria-hidden="true" />
         </button>
+        <button
+          type="button"
+          className="dashboard-ideas-trigger dashboard-ideas-download"
+          onClick={downloadIdeas}
+          disabled={downloading || saving}
+          aria-busy={downloading}
+          aria-label={downloading ? 'Preparing ideas PDF' : 'Download ideas PDF'}
+          title="Download ideas PDF"
+        >
+          <DownloadIcon size={18} />
+        </button>
       </div>
-      {saved && <span className="dashboard-ideas-status" role="status">Idea saved.</span>}
+      {downloadError ? (
+        <span className="dashboard-ideas-status dashboard-ideas-error" role="alert">{downloadError}</span>
+      ) : (downloadStatus || saved) && (
+        <span className="dashboard-ideas-status" role="status">{downloadStatus || 'Idea saved.'}</span>
+      )}
       <Modal isOpen={mode !== null} onClose={closeIdeas} title={mode === 'add' ? 'Add Idea' : 'Saved Ideas'}>
         <div className="dashboard-ideas-content" onKeyDown={event => { if (event.key === 'Escape') closeIdeas(); }}>
           {mode === 'add' ? (

@@ -60,7 +60,7 @@ export const PERMISSION_MODULES = [
     ]
   },
   {
-    key: 'schedule-management', label: 'Schedule Management', path: '/superadmin/schedule-management', icon: CalendarDaysIcon, defaults: { admin: false, team: false },
+    key: 'schedule-management', label: 'Schedule Management', publicView: true, path: '/superadmin/schedule-management', icon: CalendarDaysIcon, defaults: { admin: false, team: false },
     actions: [
       { key: 'create', label: 'Add Schedule', defaults: { admin: true, team: true } },
       { key: 'edit', label: 'Edit Schedule', defaults: { admin: true, team: true } },
@@ -204,6 +204,13 @@ export const PERMISSION_MODULES = [
       { key: 'create', label: 'Add Template', defaults: { admin: true, team: true } },
       { key: 'edit', label: 'Edit Template', defaults: { admin: true, team: true } },
       { key: 'delete', label: 'Delete Template', defaults: { admin: true, team: true } }
+    ]
+  },
+  {
+    key: 'routine-checklist', label: 'Routine Checklist', path: '/routine-checklist', icon: CheckSquareIcon, defaults: { admin: true, team: true },
+    actions: [
+      { key: 'view-reports', label: 'View Team Checklists by Hierarchy', defaults: { admin: true, team: true } },
+      { key: 'view-supervisors', label: 'View Own Admin / Senior Checklist', defaults: { admin: false, team: false } }
     ]
   },
   {
