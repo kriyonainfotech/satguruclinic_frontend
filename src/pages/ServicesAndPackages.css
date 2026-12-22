@@ -780,3 +780,176 @@
   font-weight: 600;
   color: #15803d;
 }
+
+/* ==========================================================================
+   Service Category Filter Tabs & LHR Pills (Male LHR / Female LHR / Other)
+   ========================================================================== */
+
+.sp-card-category-pill.female-lhr {
+  color: #be185d;
+  background: #fdf2f8;
+  border-color: #fbcfe8;
+}
+
+.sp-card-category-pill.male-lhr {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.sp-card-category-pill.both-lhr {
+  color: #6d28d9;
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+}
+
+.sp-card-category-pill.general {
+  color: #475569;
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.sp-cat-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.sp-cat-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sp-cat-tab:hover {
+  border-color: #144b79;
+  color: #144b79;
+  background: #f1f5f9;
+}
+
+.sp-cat-tab.active {
+  background: #144b79;
+  border-color: #144b79;
+  color: #ffffff;
+  box-shadow: 0 2px 4px rgba(20, 75, 121, 0.2);
+}
+
+.sp-cat-tab.female-lhr.active {
+  background: #be185d;
+  border-color: #be185d;
+  box-shadow: 0 2px 4px rgba(190, 24, 93, 0.25);
+}
+
+.sp-cat-tab.male-lhr.active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  box-shadow: 0 2px 4px rgba(29, 78, 216, 0.25);
+}
+
+.sp-cat-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.sp-cat-tab.active .sp-cat-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+/* Split Full & Offer Price Box on Service Cards */
+.sp-price-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sp-price-split.single {
+  grid-template-columns: 1fr;
+}
+
+.sp-price-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.sp-price-col.off {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.sp-price-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #64748b;
+}
+
+.sp-price-col.off .sp-price-label {
+  color: #15803d;
+}
+
+.sp-price-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.sp-price-col.off .sp-price-value {
+  color: #047857;
+}
+
+/* Services Table View Helpers */
+.sp-table-name {
+  font-weight: 600;
+  color: #0f172a;
+  text-transform: capitalize;
+}
+
+.sp-table-full-price {
+  font-weight: 600;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.sp-table-off-price {
+  display: inline-block;
+  font-weight: 700;
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.sp-table-muted {
+  color: #94a3b8;
+}
+
+.sp-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

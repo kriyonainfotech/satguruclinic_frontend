@@ -2,9 +2,29 @@ import ExcelExportButton from '../components/ExcelExportButton';
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import Modal from '../components/Modal';
-import { EditIcon, TrashIcon, SearchIcon, PlusIcon, InfoIcon, SparkleIcon } from '../components/Icons';
+import CustomSelect from '../components/CustomSelect';
+import Table from '../components/Table';
+import { EditIcon, TrashIcon, SearchIcon, PlusIcon, InfoIcon } from '../components/Icons';
 import usePermissions from '../permissions/usePermissions';
 import './ServicesAndPackages.css';
+
+const SERVICE_CATEGORIES = [
+    { value: 'Female LHR', label: 'Female LHR' },
+    { value: 'Male LHR', label: 'Male LHR' },
+    { value: 'Both LHR', label: 'Both LHR' }
+];
+
+const FILTER_TABS = [
+    { value: 'Female LHR', label: 'Female LHR' },
+    { value: 'Male LHR', label: 'Male LHR' }
+];
+
+const getCategoryClass = (category) => {
+    if (category === 'Female LHR') return 'female-lhr';
+    if (category === 'Male LHR') return 'male-lhr';
+    if (category === 'Both LHR') return 'both-lhr';
+    return 'general';
+};
 
 const Services = () => {
     const [services, setServices] = useState([]);
@@ -13,8 +33,10 @@ const Services = () => {
     const [isEditMode, setIsEditMode] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const [activeCategory, setActiveCategory] = useState('Female LHR');
 
     const [name, setName] = useState('');
+    const [category, setCategory] = useState('Female LHR');
     const [price, setPrice] = useState('');
     const [discountPercent, setDiscountPercent] = useState(0);
     const [finalPrice, setFinalPrice] = useState('');
@@ -86,6 +108,7 @@ const Services = () => {
         setIsEditMode(false);
         setEditingId(null);
         setName('');
+        setCategory(activeCategory);
         setPrice('');
         setDiscountPercent(0);
         setFinalPrice('');
@@ -97,7 +120,8 @@ const Services = () => {
         setIsEditMode(true);
         setEditingId(service._id);
         setName(service.name);
-        setPrice(service.price);
+        setCategory(!service.category || service.category === 'General' ? 'Both LHR' : service.category);
+        setPrice(service.price ?? '');
         const d = service.discountPercent || 0;
         setDiscountPercent(d);
         setFinalPrice(
@@ -119,6 +143,7 @@ const Services = () => {
 
         const payload = {
             name: name.trim(),
+            category: category || 'Both LHR',
             price: numPrice,
             discountPercent: disc,
             finalPrice: calcFinalPrice,
@@ -143,44 +168,164 @@ const Services = () => {
         }
     };
 
-    const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this service?')) return;
+    const handleDelete = async (service) => {
+        const cat = serviceCategory(service);
+        const isShared = cat === 'Both LHR' || cat === 'General';
+        const otherCategory = activeCategory === 'Female LHR' ? 'Male LHR' : 'Female LHR';
+        const confirmMsg = isShared
+            ? `Remove "${service.name}" from ${activeCategory}? It will still remain in ${otherCategory}.`
+            : `Are you sure you want to delete "${service.name}"?`;
+        if (!window.confirm(confirmMsg)) return;
         try {
-            await axios.delete(`${import.meta.env.VITE_API_BASE_URL}/services/${id}`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            await axios.delete(
+                `${import.meta.env.VITE_API_BASE_URL}/services/${service._id}`,
+                {
+                    params: { category: activeCategory },
+                    headers: { Authorization: `Bearer ${token}` }
+                }
+            );
             fetchServices();
         } catch (error) {
             console.error('Error deleting service:', error);
-            alert('Error deleting service');
+            alert(error.response?.data?.message || 'Error deleting service');
         }
     };
 
     const { can } = usePermissions();
     const perm = (action) => can('services:service-' + action);
 
-    const filteredServices = services.filter(service =>
-        service.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        service.description?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const serviceCategory = (service) => service.category || 'General';
+    const matchesCategoryTab = (service, tab) => {
+        const cat = serviceCategory(service);
+        return cat === tab || cat === 'Both LHR' || cat === 'General';
+    };
+    const categoryCounts = {
+        'Female LHR': services.filter(s => matchesCategoryTab(s, 'Female LHR')).length,
+        'Male LHR': services.filter(s => matchesCategoryTab(s, 'Male LHR')).length
+    };
+
+    const filteredServices = services.filter(service => {
+        const matchesCategory = matchesCategoryTab(service, activeCategory);
+        const matchesSearch =
+            service.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            service.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            serviceCategory(service).toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesCategory && matchesSearch;
+    });
+
+    const exportFilename = `${activeCategory.toLowerCase().replace(/\s+/g, '-')}-services`;
+
+    const columns = [
+        {
+            header: 'Service',
+            accessor: (service) => (
+                <span className="sp-table-name">{service.name}</span>
+            )
+        },
+        {
+            header: 'Full Price',
+            accessor: (service) => (
+                <span className="sp-table-full-price">₹{service.price}</span>
+            )
+        },
+        {
+            header: 'Off',
+            accessor: (service) => (
+                service.discountPercent > 0
+                    ? <span className="sp-discount-pill">{service.discountPercent}% OFF</span>
+                    : <span className="sp-table-muted">—</span>
+            )
+        },
+        {
+            header: 'Off Price',
+            accessor: (service) => (
+                service.discountPercent > 0 ? (
+                    <span className="sp-table-off-price">
+                        ₹{service.finalPrice ?? Math.round(service.price * (1 - service.discountPercent / 100))}
+                    </span>
+                ) : (
+                    <span className="sp-table-muted">—</span>
+                )
+            )
+        },
+        {
+            header: 'Actions',
+            accessor: (service) => (
+                <div className="sp-table-actions">
+                    {service.description && (
+                        <button
+                            type="button"
+                            className="sp-action-btn info"
+                            onClick={() => setDescModalInfo({ title: service.name, description: service.description })}
+                            title="View Description"
+                        >
+                            <InfoIcon size={15} />
+                        </button>
+                    )}
+                    {perm('edit') && (
+                        <button
+                            type="button"
+                            className="sp-action-btn edit"
+                            onClick={() => openEditModal(service)}
+                            title="Edit Service"
+                        >
+                            <EditIcon size={14} />
+                        </button>
+                    )}
+                    {perm('delete') && (
+                        <button
+                            type="button"
+                            className="sp-action-btn delete"
+                            onClick={() => handleDelete(service)}
+                            title={
+                                serviceCategory(service) === 'Both LHR' || serviceCategory(service) === 'General'
+                                    ? `Remove from ${activeCategory}`
+                                    : 'Delete Service'
+                            }
+                        >
+                            <TrashIcon size={14} />
+                        </button>
+                    )}
+                </div>
+            )
+        }
+    ];
 
     return (
         <div>
+            {/* Section Filter Tabs: Female LHR / Male LHR */}
+            <div className="sp-cat-tabs" role="tablist" aria-label="Service categories">
+                {FILTER_TABS.map(tab => (
+                    <button
+                        key={tab.value}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeCategory === tab.value}
+                        className={`sp-cat-tab ${getCategoryClass(tab.value)} ${activeCategory === tab.value ? 'active' : ''}`}
+                        onClick={() => setActiveCategory(tab.value)}
+                    >
+                        <span>{tab.label}</span>
+                        <span className="sp-cat-count">{categoryCounts[tab.value]}</span>
+                    </button>
+                ))}
+            </div>
+
             {/* Controls Bar: Search & Add Button */}
             <div className="sp-controls-bar sp-controls-inline">
                 <div className="sp-search-input-wrap">
                     <SearchIcon size={16} className="sp-search-icon" />
                     <input
                         type="text"
-                        placeholder="Search clinic services..."
+                        placeholder={`Search ${activeCategory} services...`}
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="sp-search-input"
                     />
                 </div>
 
-                <ExcelExportButton filename="clinic-services" rows={filteredServices} columns={[
+                <ExcelExportButton filename={exportFilename} rows={filteredServices} columns={[
                   ["Service", service => service.name],
+                  ["Category", service => serviceCategory(service) === 'General' ? 'Both LHR' : serviceCategory(service)],
                   ["Price", service => service.price],
                   ["Discount %", service => service.discountPercent || 0],
                   ["Final price", service => service.finalPrice ?? service.price],
@@ -196,89 +341,12 @@ const Services = () => {
                 )}
             </div>
 
-            {/* Services Cards Grid */}
-            <div className="sp-cards-grid">
-                {filteredServices.length === 0 ? (
-                    <div style={{ gridColumn: '1 / -1', padding: '40px 20px', textAlign: 'center', background: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', color: '#64748b' }}>
-                        <SparkleIcon size={32} style={{ color: '#cbd5e1', marginBottom: '8px' }} />
-                        <p style={{ margin: 0, fontSize: '14px', fontWeight: 500 }}>No services found.</p>
-                    </div>
-                ) : (
-                    filteredServices.map(service => (
-                        <div key={service._id} className="sp-item-card">
-                            <div>
-                                <div className="sp-card-top">
-                                    <h3 className="sp-card-name">{service.name}</h3>
-                                    <div className="sp-card-price-container">
-                                        {service.discountPercent > 0 ? (
-                                            <>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                    <span className="sp-card-price-original">₹{service.price}</span>
-                                                    <span className="sp-card-price-badge discount">
-                                                        ₹{service.finalPrice ?? Math.round(service.price * (1 - service.discountPercent / 100))}
-                                                    </span>
-                                                </div>
-                                                <span className="sp-discount-pill">
-                                                    {service.discountPercent}% OFF
-                                                </span>
-                                            </>
-                                        ) : (
-                                            <span className="sp-card-price-badge">
-                                                ₹{service.price}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="sp-card-body">
-                                    {service.description ? (
-                                        <p className="sp-card-desc" title={service.description}>
-                                            {service.description}
-                                        </p>
-                                    ) : (
-                                        <p style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic', margin: 0 }}>
-                                            No additional description.
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="sp-card-footer">
-                                {service.description && (
-                                    <button
-                                        type="button"
-                                        className="sp-action-btn info"
-                                        onClick={() => setDescModalInfo({ title: service.name, description: service.description })}
-                                        title="View Description"
-                                    >
-                                        <InfoIcon size={15} />
-                                    </button>
-                                )}
-                                {perm('edit') && (
-                                    <button
-                                        type="button"
-                                        className="sp-action-btn edit"
-                                        onClick={() => openEditModal(service)}
-                                        title="Edit Service"
-                                    >
-                                        <EditIcon size={14} />
-                                    </button>
-                                )}
-                                {perm('delete') && (
-                                    <button
-                                        type="button"
-                                        className="sp-action-btn delete"
-                                        onClick={() => handleDelete(service._id)}
-                                        title="Delete Service"
-                                    >
-                                        <TrashIcon size={14} />
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    ))
-                )}
-            </div>
+            {/* Services Table */}
+            <Table
+                columns={columns}
+                data={filteredServices}
+                emptyMessage={`No ${activeCategory} services added yet.`}
+            />
 
             {/* Description Info Modal */}
             <Modal isOpen={!!descModalInfo} onClose={() => setDescModalInfo(null)} title={descModalInfo?.title + " - Details"}>
@@ -303,6 +371,19 @@ const Services = () => {
                 title={isEditMode ? 'Edit Service' : 'Add New Service'}
             >
                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    <div>
+                        <label htmlFor="service-category-select" style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                            Section / Category <span style={{ color: '#ef4444' }}>*</span>
+                        </label>
+                        <CustomSelect
+                            id="service-category-select"
+                            value={category}
+                            onChange={setCategory}
+                            options={SERVICE_CATEGORIES}
+                            placeholder="Select section / category..."
+                        />
+                    </div>
+
                     <div>
                         <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
                             Service Name <span style={{ color: '#ef4444' }}>*</span>

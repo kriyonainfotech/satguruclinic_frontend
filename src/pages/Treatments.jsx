@@ -20,6 +20,7 @@ export default function Treatments() {
     const [formError, setFormError] = useState('');
     const [draft, setDraft] = useState(null);
     const [newMedicine, setNewMedicine] = useState(null);
+    const [editingMedicine, setEditingMedicine] = useState(null);
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
@@ -42,7 +43,16 @@ export default function Treatments() {
     const openTreatment = (treatment) => {
         setFormError('');
         setNewMedicine(null);
+        setEditingMedicine(null);
         setDraft(treatment || { name: '', medicines: [] });
+    };
+
+    const closeModal = () => {
+        if (busy) return;
+        setDraft(null);
+        setNewMedicine(null);
+        setEditingMedicine(null);
+        setFormError('');
     };
 
     const selectMedicine = (medicine) => {
@@ -68,9 +78,40 @@ export default function Treatments() {
         }
     };
 
+    const saveMedicineEdit = async () => {
+        if (!editingMedicine || !editingMedicine.name.trim() || busy) return;
+        setBusy(true);
+        setFormError('');
+        try {
+            const { data } = await axios.put(
+                `${apiUrl}/medicines/${editingMedicine.id}`,
+                { name: editingMedicine.name.trim() },
+                auth()
+            );
+            setMedicines(current => current.map(m => m._id === data._id ? data : m));
+            setDraft(current => current ? {
+                ...current,
+                medicines: current.medicines.map(item =>
+                    item.medicine === data._id ? { ...item, name: data.name } : item
+                )
+            } : current);
+            setTreatments(current => current.map(treatment => ({
+                ...treatment,
+                medicines: treatment.medicines.map(item =>
+                    item.medicine === data._id ? { ...item, name: data.name } : item
+                )
+            })));
+            setEditingMedicine(null);
+        } catch (error) {
+            setFormError(errorMessage(error, 'Unable to update medicine'));
+        } finally {
+            setBusy(false);
+        }
+    };
+
     const saveTreatment = async (event) => {
         event.preventDefault();
-        if (busy || newMedicine !== null || !draft.name.trim()) return;
+        if (busy || newMedicine !== null || editingMedicine !== null || !draft.name.trim()) return;
         setBusy(true);
         setFormError('');
         const payload = { name: draft.name.trim(), medicineIds: draft.medicines.map(item => item.medicine) };
@@ -148,7 +189,7 @@ export default function Treatments() {
                 ))}
             </div>
             {draft && (
-                <Modal isOpen onClose={() => { if (!busy) setDraft(null); }} title={draft._id ? 'Edit Treatment' : 'Add Treatment'}>
+                <Modal isOpen onClose={closeModal} title={draft._id ? 'Edit Treatment' : 'Add Treatment'}>
                     <form className="treatment-form" onSubmit={saveTreatment}>
                         <label htmlFor="treatment-name">Treatment Name</label>
                         <input id="treatment-name" className="holiday-input" value={draft.name} required disabled={busy}
@@ -159,19 +200,71 @@ export default function Treatments() {
                             <ul className="treatment-medicines">
                                 {draft.medicines.map(item => (
                                     <li key={item.medicine}>
-                                        <span>{medicineName(item)}</span>
-                                        <button type="button" className="sp-action-btn delete" disabled={busy}
-                                            aria-label={`Remove ${medicineName(item)}`}
-                                            onClick={() => setDraft({ ...draft, medicines: draft.medicines.filter(m => m.medicine !== item.medicine) })}>
-                                            <TrashIcon size={14} />
-                                        </button>
+                                        {editingMedicine?.id === item.medicine ? (
+                                            <div className="treatment-medicine-edit">
+                                                <input
+                                                    type="text"
+                                                    className="holiday-input"
+                                                    aria-label={`Edit ${medicineName(item)}`}
+                                                    value={editingMedicine.name}
+                                                    disabled={busy}
+                                                    autoFocus
+                                                    onChange={event => setEditingMedicine({ ...editingMedicine, name: event.target.value })}
+                                                    onKeyDown={event => {
+                                                        if (event.key === 'Enter') {
+                                                            event.preventDefault();
+                                                            saveMedicineEdit();
+                                                        } else if (event.key === 'Escape') {
+                                                            event.preventDefault();
+                                                            setEditingMedicine(null);
+                                                            setFormError('');
+                                                        }
+                                                    }}
+                                                />
+                                                <div className="treatment-actions">
+                                                    <button type="button" className="holiday-btn-cancel" disabled={busy}
+                                                        onClick={() => { setEditingMedicine(null); setFormError(''); }}>
+                                                        Cancel
+                                                    </button>
+                                                    <button type="button" className="holiday-btn-submit"
+                                                        disabled={busy || !editingMedicine.name.trim()}
+                                                        onClick={saveMedicineEdit}>
+                                                        Save
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <span>{medicineName(item)}</span>
+                                                <div className="treatment-medicine-actions">
+                                                    {can('pharmacy-bills:medicine-edit') && medicineNames.has(item.medicine) && (
+                                                        <button type="button" className="sp-action-btn edit" disabled={busy}
+                                                            aria-label={`Edit ${medicineName(item)}`}
+                                                            title="Edit Medicine"
+                                                            onClick={() => {
+                                                                setNewMedicine(null);
+                                                                setFormError('');
+                                                                setEditingMedicine({ id: item.medicine, name: medicineName(item) });
+                                                            }}>
+                                                            <EditIcon size={14} />
+                                                        </button>
+                                                    )}
+                                                    <button type="button" className="sp-action-btn delete" disabled={busy}
+                                                        aria-label={`Remove ${medicineName(item)}`}
+                                                        title="Remove Medicine"
+                                                        onClick={() => setDraft({ ...draft, medicines: draft.medicines.filter(m => m.medicine !== item.medicine) })}>
+                                                        <TrashIcon size={14} />
+                                                    </button>
+                                                </div>
+                                            </>
+                                        )}
                                     </li>
                                 ))}
                             </ul>
                         )}
                         {can('pharmacy-bills:medicine-add') && (newMedicine === null ? (
                             <div>
-                                <button type="button" className="holiday-btn-cancel" disabled={busy} onClick={() => setNewMedicine('')}>
+                                <button type="button" className="holiday-btn-cancel" disabled={busy} onClick={() => { setEditingMedicine(null); setFormError(''); setNewMedicine(''); }}>
                                     <PlusIcon size={16} /> Add New Medicine
                                 </button>
                             </div>
@@ -192,8 +285,8 @@ export default function Treatments() {
                         ))}
                         {formError && <p role="alert">{formError}</p>}
                         <div className="treatment-actions">
-                            <button type="button" className="holiday-btn-cancel" disabled={busy} onClick={() => setDraft(null)}>Cancel</button>
-                            <button type="submit" className="holiday-btn-submit" disabled={busy || !draft.name.trim() || newMedicine !== null}>
+                            <button type="button" className="holiday-btn-cancel" disabled={busy} onClick={closeModal}>Cancel</button>
+                            <button type="submit" className="holiday-btn-submit" disabled={busy || !draft.name.trim() || newMedicine !== null || editingMedicine !== null}>
                                 Save Treatment
                             </button>
                         </div>

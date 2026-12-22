@@ -74,7 +74,7 @@ const Medicines = () => {
         setName(med.name);
         setCategory(med.category || 'Other');
         setDefaultDosage(med.defaultDosage || '');
-        setPrice(med.price || '');
+        setPrice(med.price ?? '');
         setDescription(med.description || '');
         setShowModal(true);
     };
