@@ -436,7 +436,7 @@ const Tasks = ({ isEmbedded }) => {
       if (category === 'Checklist' && selectedChecklist) {
         payload.checklistTemplate = selectedChecklist;
         const tpl = checklistTemplates.find(t => t._id === selectedChecklist);
-        if (tpl) payload.checklistItems = tpl.items.map(i => ({ text: i, isCompleted: false }));
+        if (tpl && tpl.items) payload.checklistItems = tpl.items.map(i => ({ text: i.text, isCompleted: false }));
       }
 
       if (Array.isArray(targetAssignee) && targetAssignee.length > 1) {
@@ -595,10 +595,14 @@ const Tasks = ({ isEmbedded }) => {
       };
 
       if (isEditMode) {
-        await axios.put(`${import.meta.env.VITE_API_BASE_URL}/tasks/${editingId}`, {
+        const editPayload = {
           ...basePayload,
           assignedTo: Array.isArray(targetAssignee) ? targetAssignee[0] : targetAssignee
-        }, {
+        };
+        if (editingTaskData?.isBulkTask && bulkDueDates.length > 0) {
+          editPayload.bulkDueDates = bulkDueDates;
+        }
+        await axios.put(`${import.meta.env.VITE_API_BASE_URL}/tasks/${editingId}`, editPayload, {
           headers: { Authorization: `Bearer ${token}` }
         });
         setMessage('Task updated successfully!');
