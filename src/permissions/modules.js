@@ -114,6 +114,7 @@ export const PERMISSION_MODULES = [
   },
   {
     key: 'leads', label: 'Leads', path: '/leads', icon: UsersIcon, defaults: { admin: true, team: true },
+    isActive: (p) => p.startsWith('/leads') || p === '/reminders',
     actions: [
       { key: 'create', label: 'Add Lead', defaults: { admin: true, team: true } },
       { key: 'edit', label: 'Edit Lead', defaults: { admin: true, team: true } },
@@ -126,7 +127,7 @@ export const PERMISSION_MODULES = [
     ]
   },
   {
-    key: 'reminders', label: 'Reminders', path: '/reminders', icon: BellIcon, defaults: { admin: true, team: true },
+    key: 'reminders', label: 'Reminders (in Leads)', icon: BellIcon, defaults: { admin: true, team: true },
     actions: [
       { key: 'status', label: 'Change Status', defaults: { admin: true, team: true } },
       { key: 'followup', label: 'Schedule Follow Up', defaults: { admin: true, team: true } },

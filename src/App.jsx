@@ -9,7 +9,6 @@ import Tasks from './pages/Tasks';
 import PatientManagement from './pages/PatientManagement';
 import Appointments from './pages/Appointments';
 import Leads from './pages/Leads';
-import Reminders from './pages/Reminders';
 import LeadProfile from './pages/LeadProfile';
 import ServicesAndPackages from './pages/ServicesAndPackages';
 import SOPManagement from './pages/SOPManagement';
@@ -124,7 +123,7 @@ function App() {
           isAuthenticated ? <RequireModule module="leads"><Layout><Leads /></Layout></RequireModule> : <Navigate to="/login" />
         } />
         <Route path="/reminders" element={
-          isAuthenticated ? <RequireModule module="reminders"><Layout><Reminders /></Layout></RequireModule> : <Navigate to="/login" />
+          isAuthenticated ? <Navigate to="/leads" replace /> : <Navigate to="/login" />
         } />
         <Route path="/leads/:id" element={
           isAuthenticated ? <RequireModule module="leads"><Layout><LeadProfile /></Layout></RequireModule> : <Navigate to="/login" />
